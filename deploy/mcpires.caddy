@@ -1,0 +1,16 @@
+# Bloco do Caddy para o mcpires (HTTPS automático via Let's Encrypt).
+# Instalado em /etc/caddy/sites/mcpires.caddy por deploy/instalar.sh.
+#
+# O token pode estar no caminho da URL (/mcp/<token>/), então o log de
+# acesso deste site vai para o lixo (output discard): nenhuma URI é gravada.
+# Quem audita é o próprio mcpires (auditoria.jsonl, sem token).
+__DOMINIO__ {
+	log {
+		output discard
+	}
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:__PORTA__ {
+		# streaming (SSE) sem buffer
+		flush_interval -1
+	}
+}

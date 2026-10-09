@@ -1,0 +1,39 @@
+# Copie para ~/.mcpires/config.toml (o instalar.sh faz isso) e ajuste.
+# Qualquer chave pode ser sobreposta por variável de ambiente:
+#   MCPIRES__SECAO__CHAVE=valor   (ex.: MCPIRES__SERVIDOR__PORTA=9000)
+
+[servidor]
+host = "127.0.0.1"        # atrás do Caddy; não exponha direto
+porta = 8765
+dominio = ""              # ex.: "mcp.seudominio.com" (usado no Host permitido e no Caddy)
+
+[estado]                  # caminhos relativos ficam dentro de MCPIRES_HOME (~/.mcpires)
+trava = "DESLIGADO"       # se este arquivo existir, tudo responde 503
+tokens = "tokens.json"
+auditoria = "auditoria.jsonl"
+lixeira = "lixeira"
+
+[cofre]
+tipo = "arquivos"         # "arquivos" (0600, dia 1) ou "sops"
+pasta = "cofre"
+# arquivo_sops = "cofre.sops.json"
+# age_destinatario = "age1..."
+
+[maquina]
+pasta_padrao = "~"
+servicos = ["caddy", "mcpires"]
+discos = ["/"]
+caminhos_bloqueados = ["~/.config/sops/age/keys.txt"]
+
+[areas]
+raiz = "areas"
+backups = "backups"
+[areas.repos]
+# meu-repo = "~/codigo/meu-repo"
+
+[memoria]
+pasta = "~/.claude/projects"
+
+[github]
+segredo = "GITHUB_TOKEN"  # nome no cofre (token fine-grained)
+repo_padrao = ""          # ex.: "dono/repo"
