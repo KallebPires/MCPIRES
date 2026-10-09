@@ -166,6 +166,8 @@ def registrar(srv: MCPServer, rec: Recursos) -> None:
         if not 1 <= tempo_limite <= TEMPO_MAXIMO:
             raise Erro(f"tempo_limite deve ficar entre 1 e {TEMPO_MAXIMO} s")
         dir_trabalho = Path(pasta).expanduser() if pasta else cfg.pasta_padrao
+        if not dir_trabalho.is_absolute():
+            dir_trabalho = cfg.pasta_padrao / dir_trabalho
         if not dir_trabalho.is_dir():
             raise Erro(f"pasta inexistente: {dir_trabalho}")
         try:
