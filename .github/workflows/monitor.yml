@@ -46,7 +46,11 @@ jobs:
             node -e 'console.log(JSON.stringify({texto: process.argv[1]}))' "$1" \
               | curl -fsS -X POST -H 'content-type: application/json' --data-binary @- "$ALERTA_WEBHOOK_URL" >/dev/null || true
           }
-          for s in $(node bin/fabrica.mjs listar --status ativo); do
+          # Um cliente por processo (bash -e próprio): uma falha não interrompe
+          # os demais, mas o passo termina vermelho. Com "|| continue" no mesmo
+          # shell o -e se desliga dentro da função e o erro passaria batido.
+          um() {
+            s="$1"
             titulo="Fora do ar: $s"
             aberta=$(gh issue list --label fora-do-ar --state open --limit 100 --json number,title \
               --jq ".[] | select(.title == \"$titulo\") | .number" | head -1)
@@ -64,7 +68,13 @@ jobs:
                 alerta "🔴 $s fora do ar"
               fi
             fi
+          }
+          export -f um alerta
+          falhou=0
+          for s in $(node bin/fabrica.mjs listar --status ativo); do
+            bash -ec 'um "$1"' _ "$s" || { echo "::error::monitor falhou em $s"; falhou=1; }
           done
+          exit "$falhou"
       - name: Pedidos parados há mais de 24 h
         run: |
           gh issue list --label pedido-site --state open --limit 100 --json number,createdAt,labels,comments > "$RUNNER_TEMP/pedidos.json"

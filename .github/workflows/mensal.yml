@@ -45,7 +45,13 @@ jobs:
           mes="${MES:-$(date -u -d "$(date -u +%Y-%m-01) -1 day" +%Y-%m)}"
           gh pr list --state merged --limit 500 --json headRefName,mergedAt,title > "$RUNNER_TEMP/prs.json"
           gh issue list --label fora-do-ar --state all --limit 500 --json title,createdAt,closedAt > "$RUNNER_TEMP/quedas.json"
-          for s in $(node bin/fabrica.mjs listar --status ativo); do
+          gh issue list --label relatorio-mensal --state all --limit 500 --json title --jq '.[].title' > "$RUNNER_TEMP/ja-abertas.txt"
+          export mes
+          # Um cliente por processo (bash -e próprio): uma falha não interrompe
+          # os demais, mas o passo termina vermelho. Com "|| continue" no mesmo
+          # shell o -e se desliga dentro da função e o erro passaria batido.
+          um() {
+            s="$1"
             node bin/fabrica.mjs medidas "$s" --mes "$mes" --prs "$RUNNER_TEMP/prs.json" --issues "$RUNNER_TEMP/quedas.json" --json > "$RUNNER_TEMP/m.json"
             url=$(node -e 'import("./lib/build.mjs").then(m => console.log(m.urlPublica(process.argv[1])))' "$s")
             nota=$(node bin/fabrica.mjs avaliar "$s" --url "$url" --rapido --json 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console.log(JSON.parse(d).nota??"")}catch{console.log("")}})' || true)
@@ -57,8 +63,17 @@ jobs:
             ' "$RUNNER_TEMP/m.json" "$nota" "$desde" > "$RUNNER_TEMP/dados-$s.json"
             node bin/fabrica.mjs relatorio "$s" --mes "$mes" --dados "$RUNNER_TEMP/dados-$s.json"
             { echo "Relatório de \`$s\` em $mes: artefato **relatorios** desta execução ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."; echo; echo "Nota atual: ${nota:-sem medida}."; echo; echo "Revise e encaminhe ao cliente; feche a issue quando enviar."; } > "$RUNNER_TEMP/corpo.md"
-            gh issue create --title "Relatório mensal: $s $mes" --label relatorio-mensal --body-file "$RUNNER_TEMP/corpo.md"
+            titulo="Relatório mensal: $s $mes"
+            # Rodar de novo (workflow_dispatch, re-run) não duplica a issue do mês.
+            if grep -qxF "$titulo" "$RUNNER_TEMP/ja-abertas.txt"; then echo "$titulo: issue já existe"; return 0; fi
+            gh issue create --title "$titulo" --label relatorio-mensal --body-file "$RUNNER_TEMP/corpo.md"
+          }
+          export -f um
+          falhou=0
+          for s in $(node bin/fabrica.mjs listar --status ativo); do
+            bash -ec 'um "$1"' _ "$s" || { echo "::error::relatório mensal falhou em $s"; falhou=1; }
           done
+          exit "$falhou"
       - uses: actions/upload-artifact@v4
         with:
           name: relatorios

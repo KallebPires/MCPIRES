@@ -31,7 +31,11 @@ jobs:
       - run: gh label create regressao --color d93f0b --description "Site de cliente reprovou na avaliação semanal" --force
       - name: Avaliar sites no ar
         run: |
-          for s in $(node bin/fabrica.mjs listar --status ativo); do
+          # Um cliente por processo (bash -e próprio): uma falha não interrompe
+          # os demais, mas o passo termina vermelho. Com "|| continue" no mesmo
+          # shell o -e se desliga dentro da função e o erro passaria batido.
+          um() {
+            s="$1"
             url=$(node -e 'import("./lib/build.mjs").then(m => console.log(m.urlPublica(process.argv[1])))' "$s")
             if node bin/fabrica.mjs avaliar "$s" --url "$url" --markdown > "$RUNNER_TEMP/$s.md" 2>&1; then
               echo "$s: aprovado"
@@ -42,4 +46,10 @@ jobs:
               else gh issue create --title "$titulo" --label regressao --body-file "$RUNNER_TEMP/$s.md"; fi
             fi
             cat "$RUNNER_TEMP/$s.md" >> "$GITHUB_STEP_SUMMARY"
+          }
+          export -f um
+          falhou=0
+          for s in $(node bin/fabrica.mjs listar --status ativo); do
+            bash -ec 'um "$1"' _ "$s" || { echo "::error::avaliação semanal falhou em $s"; falhou=1; }
           done
+          exit "$falhou"
