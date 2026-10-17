@@ -1,0 +1,15 @@
+# Decisões tomadas fora da SPEC
+
+Formato: data · decisão · motivo. Mudar qualquer uma é editar aqui no mesmo PR.
+
+| Data | Decisão | Motivo |
+| --- | --- | --- |
+| 2026-10-17 | A fábrica mora em `MCPIRES/fabrica/`, ao lado do MCP, e não num repositório novo | O Kalleb pediu "no meu repo, afastado da factory atual". Ficar junto do MCP deixa o próximo passo óbvio: o MCP chamar a CLI da fábrica (ferramentas `fabrica_*`) |
+| 2026-10-17 | T01–T04 numa branch só, um commit por tarefa, em vez de um PR por tarefa | Repositório novo e sem CI ainda; um PR por tarefa só vale depois da T08 (workflow de PR) |
+| 2026-10-17 | Sem o hook `commit-msg` que reescreve a assinatura para `James.V1` | É regra do repositório do Thiago; neste repositório pessoal a assinatura fica a critério do Kalleb |
+| 2026-10-17 | `outputEscape: "escape"` no Liquid e filtro próprio `uri` (encodeURIComponent) | O liquidjs não escapa HTML por padrão (um `<script>` no JSON entraria cru) e o `url_encode` dele troca espaço por `+`, que pode aparecer literal na mensagem do WhatsApp |
+| 2026-10-17 | URLs montadas com `assign`, nunca `capture` | `capture` escapa e o `{{ }}` escapa de novo (`&amp;amp;`) |
+| 2026-10-17 | `exemplo.json` é uma academia fictícia ("Arena Exemplo") com as 3 fotos Pexels que o Coliseu da referência já usa | Fotos verificadas (HTTP 200) sem precisar de chave do Pexels; descrições escritas olhando cada foto |
+| 2026-10-17 | `playwright` fixado em 1.56 | Casa com o Chromium 1194 já instalado na máquina de desenvolvimento; não baixa navegador |
+| 2026-10-17 | Título da chamada final "Fale com a gente" em vez de "Fale com a {nome}" | O artigo "a" não serve para todo nome de negócio |
+| 2026-10-17 | `validar --arquivo` confere o slug declarado no próprio arquivo | O exemplo do molde não mora em `clientes/`, então não há nome de arquivo para comparar |
