@@ -23,10 +23,13 @@ jobs:
     timeout-minutes: 45
     env:
       FABRICA_SEM_METRICAS: "1"
-      GH_TOKEN: ${{ github.token }}
       ISSUE: ${{ github.event.issue.number }}
+      # GH_TOKEN vai só nos passos que precisam: env do job chega ao processo do agente.
     steps:
       - uses: actions/checkout@v4
+        with:
+          # sem token gravado em .git/config, que o agente consegue ler
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -41,6 +44,7 @@ jobs:
         working-directory: fabrica
         env:
           CORPO: ${{ github.event.issue.body }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           printf '%s' "$CORPO" > "$RUNNER_TEMP/corpo.md"
           if ! node bin/fabrica.mjs ajuste "$RUNNER_TEMP/corpo.md" --json > "$RUNNER_TEMP/ajuste.json"; then
@@ -49,8 +53,11 @@ jobs:
           fi
           slug=$(node -e 'console.log(require(process.argv[1]).slug)' "$RUNNER_TEMP/ajuste.json")
           echo "slug=$slug" >> "$GITHUB_OUTPUT"
-          { echo "pedido<<FIM_PEDIDO"; node -e 'console.log(require(process.argv[1]).pedido)' "$RUNNER_TEMP/ajuste.json"; echo "FIM_PEDIDO"; } >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --heads origin "ajuste/$slug-$ISSUE" >/dev/null; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
+          # delimitador aleatório: com um fixo, o pedido (texto livre) podia ter uma
+          # linha "FIM_PEDIDO" e escrever outputs próprios (ex.: slug de outro cliente)
+          d="FIM_$(openssl rand -hex 16)"
+          { echo "pedido<<$d"; node -e 'console.log(require(process.argv[1]).pedido)' "$RUNNER_TEMP/ajuste.json"; echo "$d"; } >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/branches/ajuste/$slug-$ISSUE" --silent 2>/dev/null; then echo "pular=1" >> "$GITHUB_OUTPUT"; fi
 
       - name: Agente, avaliação e PR
         if: steps.ajuste.outputs.pular != '1'
@@ -82,6 +89,3 @@ jobs:
             - Se o pedido não cabe nos campos do schema (página nova, blog, loja, layout diferente),
               NÃO edite nada e encerre: um humano decide.
             - Mantenha "status" como está.
-
-            Ao terminar, rode `node fabrica/bin/fabrica.mjs validar ${{ steps.ajuste.outputs.slug }}`
-            e corrija até sair sem erro. Não faça commit.

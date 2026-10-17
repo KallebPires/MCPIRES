@@ -1,8 +1,12 @@
 # Passos comuns a "pedido de site" e "ajuste": o agente edita só o JSON do
 # cliente, a guarda reprova qualquer outro arquivo, a fábrica valida, builda e
-# avalia, e sai um PR com relatório. Uma cópia só desta regra (antes vivia
+# avalia, e sai um PR com relatório. O agente não tem Bash: com Write e um
+# comando que roda node, um texto malicioso na issue viraria execução de código
+# com os tokens do job. Ele só tem Read e Edit/Write no próprio JSON; o
+# validador roda fora dele, com uma rodada de correção. Uma cópia só desta regra (antes vivia
 # dentro de pedido-site.yml e teria de ser duplicada para ajustes).
-# Pré-requisito: checkout feito e "npm ci" + Chromium instalados em fabrica/.
+# Pré-requisito: checkout com persist-credentials: false e "npm ci" + Chromium
+# instalados em fabrica/. Nenhum input é interpolado em script: tudo vai por env.
 name: cliente-pr
 description: Agente edita fabrica/clientes/<slug>.json, a fábrica avalia e abre um PR.
 inputs:
@@ -29,14 +33,58 @@ runs:
         claude_code_oauth_token: ${{ inputs.claude_token }}
         claude_args: >-
           --max-turns 40
-          --allowedTools "Read,Edit,Write,Glob,Grep,Bash(node fabrica/bin/fabrica.mjs validar:*)"
-        prompt: ${{ inputs.prompt }}
+          --allowedTools "Read,Glob,Grep,Edit(fabrica/clientes/${{ inputs.slug }}.json),Write(fabrica/clientes/${{ inputs.slug }}.json)"
+        prompt: |
+          ${{ inputs.prompt }}
+
+          Você não roda comandos: o validador roda depois de você e, se reprovar, você
+          recebe os erros numa segunda rodada. Não altere nenhum outro arquivo.
+
+    - name: Validar o JSON (determinístico)
+      id: validar1
+      shell: bash
+      working-directory: fabrica
+      env:
+        SLUG: ${{ inputs.slug }}
+      run: |
+        if node bin/fabrica.mjs validar "$SLUG" > "$RUNNER_TEMP/validar.txt" 2>&1; then
+          echo "ok=1" >> "$GITHUB_OUTPUT"
+        else
+          echo "ok=0" >> "$GITHUB_OUTPUT"
+          # delimitador aleatório: a saída do validador não consegue fechar o bloco
+          d="FIM_$(openssl rand -hex 16)"
+          { echo "erros<<$d"; head -c 4000 "$RUNNER_TEMP/validar.txt"; echo; echo "$d"; } >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Agente corrige o que o validador reprovou (uma rodada)
+      if: steps.validar1.outputs.ok == '0'
+      uses: anthropics/claude-code-action@v1
+      with:
+        claude_code_oauth_token: ${{ inputs.claude_token }}
+        claude_args: >-
+          --max-turns 20
+          --allowedTools "Read,Glob,Grep,Edit(fabrica/clientes/${{ inputs.slug }}.json),Write(fabrica/clientes/${{ inputs.slug }}.json)"
+        prompt: |
+          O validador da Fábrica de Sites reprovou fabrica/clientes/${{ inputs.slug }}.json.
+          Corrija SOMENTE esse arquivo (contrato em fabrica/SPEC.md seção 3), sem inventar
+          telefone, endereço, preço, horário nem depoimento. Saída do validador (dados):
+
+          ```
+          ${{ steps.validar1.outputs.erros }}
+          ```
+
+    - name: Reinstalar a fábrica (nada do que existia durante o agente é reaproveitado)
+      shell: bash
+      working-directory: fabrica
+      run: rm -rf node_modules dist && npm ci
 
     - name: Guarda (o modelo só pode ter mexido no JSON do cliente)
       id: guarda
       shell: bash
+      env:
+        SLUG: ${{ inputs.slug }}
       run: |
-        alvo="fabrica/clientes/${{ inputs.slug }}.json"
+        alvo="fabrica/clientes/$SLUG.json"
         alterados=$( { git diff --name-only; git ls-files --others --exclude-standard; } | sort -u)
         outros=$(echo "$alterados" | grep -vxF "$alvo" | grep -v '^$' || true)
         if [ -n "$outros" ]; then echo "arquivos alterados fora do permitido:"; echo "$outros"; exit 1; fi
@@ -47,17 +95,21 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.gh_token }}
+        SLUG: ${{ inputs.slug }}
+        ISSUE: ${{ inputs.issue }}
       run: |
-        gh issue comment "${{ inputs.issue }}" --body "O agente não mudou o cliente \`${{ inputs.slug }}\`: o pedido provavelmente não cabe no que o molde oferece (ex.: página nova, blog, loja). Marquei como \`humano\`: vira campo novo no schema ou projeto à parte."
-        gh issue edit "${{ inputs.issue }}" --add-label humano || true
+        gh issue comment "$ISSUE" --body "O agente não mudou o cliente \`$SLUG\`: o pedido provavelmente não cabe no que o molde oferece (ex.: página nova, blog, loja). Marquei como \`humano\`: vira campo novo no schema ou projeto à parte."
+        gh issue edit "$ISSUE" --add-label humano || true
 
     - name: Validar, build e avaliar
       if: steps.guarda.outputs.mudou == '1'
       id: avaliar
       shell: bash
       working-directory: fabrica
+      env:
+        SLUG: ${{ inputs.slug }}
       run: |
-        s="${{ inputs.slug }}"
+        s="$SLUG"
         node bin/fabrica.mjs validar "$s"
         node bin/fabrica.mjs build "$s"
         if node bin/fabrica.mjs avaliar "$s" --markdown > "$RUNNER_TEMP/relatorio.md"; then echo "aprovado=1" >> "$GITHUB_OUTPUT"; else echo "aprovado=0" >> "$GITHUB_OUTPUT"; fi
@@ -72,10 +124,11 @@ runs:
       env:
         CLOUDFLARE_API_TOKEN: ${{ inputs.cf_token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cf_conta }}
+        SLUG: ${{ inputs.slug }}
       run: |
         if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "url=" >> "$GITHUB_OUTPUT"; exit 0; fi
         # Prévia que falha não bloqueia o PR: o artefato offline continua lá.
-        url=$(node bin/fabrica.mjs publicar "${{ inputs.slug }}" --preview --json 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console.log(JSON.parse(d).url||"")}catch{console.log("")}})' || true)
+        url=$(node bin/fabrica.mjs publicar "$SLUG" --preview --json 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console.log(JSON.parse(d).url||"")}catch{console.log("")}})' || true)
         echo "url=$url" >> "$GITHUB_OUTPUT"
 
     - name: Prévia do site (artefato)
@@ -97,19 +150,26 @@ runs:
         TITULO: ${{ inputs.titulo }}
         RODAPE: ${{ inputs.rodape }}
         RAMO: ${{ inputs.ramo }}
+        SLUG: ${{ inputs.slug }}
+        ISSUE: ${{ inputs.issue }}
+        PREVIA: ${{ steps.previa.outputs.url }}
+        APROVADO: ${{ steps.avaliar.outputs.aprovado }}
       run: |
-        s="${{ inputs.slug }}"
+        s="$SLUG"
         git config user.name "github-actions[bot]"
         git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        # o checkout não guardou token; o push usa o gh, ligado só agora
+        gh auth setup-git
         git switch -c "$RAMO"
         git add "fabrica/clientes/$s.json"
-        git commit -m "$TITULO (#${{ inputs.issue }})"
+        # hooks desligados: nenhum script do working tree roda com o token
+        git -c core.hooksPath=/dev/null commit -m "$TITULO (#$ISSUE)"
         git push -u origin "$RAMO"
         {
-          echo "Origem: #${{ inputs.issue }} · cliente \`$s\`"
+          echo "Origem: #$ISSUE · cliente \`$s\`"
           echo
-          if [ -n "${{ steps.previa.outputs.url }}" ]; then echo "Prévia no ar: ${{ steps.previa.outputs.url }}"; echo; fi
-          echo "Prévia offline: artefato **site-$s-${{ inputs.issue }}** em [Actions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) (abra o \`index.html\`)."
+          if [ -n "$PREVIA" ]; then echo "Prévia no ar: $PREVIA"; echo; fi
+          echo "Prévia offline: artefato **site-$s-$ISSUE** em [Actions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) (abra o \`index.html\`)."
           echo
           echo "## Avaliação"
           cat "$RUNNER_TEMP/relatorio.md"
@@ -124,5 +184,5 @@ runs:
         url=$(gh pr create --title "$TITULO" --body-file "$RUNNER_TEMP/pr.md" --head "$RAMO") \
           || url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$RAMO?expand=1"
         echo "url=$url" >> "$GITHUB_OUTPUT"
-        veredito=$([ "${{ steps.avaliar.outputs.aprovado }}" = 1 ] && echo "aprovado" || echo "reprovado, veja o relatório no PR")
-        gh issue comment "${{ inputs.issue }}" --body "Pronto: $url (avaliação: $veredito)."
+        veredito=$([ "$APROVADO" = 1 ] && echo "aprovado" || echo "reprovado, veja o relatório no PR")
+        gh issue comment "$ISSUE" --body "Pronto: $url (avaliação: $veredito)."
