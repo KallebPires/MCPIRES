@@ -32,3 +32,27 @@ def test_registrar_jsonl_mascarado(tmp_path):
     assert linhas[0]["duracao_ms"] == 12.3 and linhas[0]["ok"] is True
     assert linhas[1]["ok"] is False and linhas[1]["erro"] == "não existe"
     assert "data" in linhas[1]
+
+
+def test_segredo_com_aspas_ou_cortado_no_resumo_nao_vaza(tmp_path):
+    # mascarar o JSON pronto falhava: json.dumps escapa aspas/quebra de linha
+    # e o resumo corta em 200 caracteres, sobrando o começo do segredo
+    com_aspas = 'abc"def\nghi'
+    longo = "L" * 190 + "Z" * 50
+    segredos = [com_aspas, longo]
+
+    def mascarar(t):
+        for s in segredos:
+            t = t.replace(s, "***")
+        return t
+
+    arq = tmp_path / "auditoria.jsonl"
+    Auditoria(arq, mascarar=mascarar).registrar(
+        ferramenta="executar", token="pc", duracao_ms=1, ok=False,
+        argumentos={"comando": f"echo {com_aspas}", "outro": "x" * 5 + longo},
+        erro=f"falhou com {com_aspas}")
+    texto = arq.read_text()
+    linha = json.loads(texto)
+    assert "def" not in linha["argumentos"]["comando"]
+    assert "LLLLLLLLLL" not in linha["argumentos"]["outro"]
+    assert "def" not in linha["erro"]

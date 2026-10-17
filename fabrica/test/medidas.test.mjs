@@ -33,3 +33,13 @@ test("titulo_do_ajuste_perde_so_o_prefixo_e_nao_corta_acento", () => {
   assert.equal(limparTitulo("Ajuste: clinica-x — novo preço do pilates", "clinica-x"), "novo preço do pilates");
   assert.equal(limparTitulo("Ajuste: clinica-x", "clinica-x"), "Ajuste no site");
 });
+
+test("ajuste de outro cliente com prefixo igual não entra no relatório", () => {
+  const prs = [
+    { headRefName: "ajuste/padaria-7", mergedAt: "2026-09-10T12:00:00Z", title: "Ajuste: padaria — horário" },
+    { headRefName: "ajuste/padaria-centro-8", mergedAt: "2026-09-11T12:00:00Z", title: "Ajuste: padaria-centro — foto" },
+    { headRefName: "ajuste/padaria-x", mergedAt: "2026-09-12T12:00:00Z", title: "Ajuste: padaria — sem número" },
+  ];
+  const { ajustes } = montarMedidas({ slug: "padaria", mes: "2026-09", prs, issues: [] });
+  assert.deepEqual(ajustes.map((a) => a.titulo), ["horário"]);
+});
