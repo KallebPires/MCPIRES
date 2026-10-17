@@ -108,7 +108,9 @@ def registrar(srv: MCPServer, rec: Recursos) -> None:
                     quando = instante(obj)
                     if (d0 and (not quando or quando < d0)) or (d1 and (not quando or quando > d1)):
                         continue
-                    corpo = texto_da_mensagem(obj)
+                    # mascara o corpo inteiro ANTES de recortar: recortar antes deixava
+                    # o pedaço de um segredo partido na borda da janela sem ***
+                    corpo = mascarar(texto_da_mensagem(obj))
                     pos = corpo.lower().find(agulha)
                     if pos < 0:
                         continue
@@ -118,7 +120,7 @@ def registrar(srv: MCPServer, rec: Recursos) -> None:
                         "projeto": arquivo.parent.name,
                         "data": quando.isoformat() if quando else None,
                         "papel": papel(obj),
-                        "trecho": mascarar(trecho),
+                        "trecho": trecho,
                         "linha": numero,
                     })
         achados.sort(key=lambda a: a["data"] or "", reverse=True)
@@ -145,7 +147,7 @@ def registrar(srv: MCPServer, rec: Recursos) -> None:
                     continue
                 quando = instante(obj)
                 mensagens.append({"data": quando.isoformat() if quando else None, "papel": papel(obj),
-                                  "texto": mascarar(corpo[:MAX_TEXTO_SESSAO])})
+                                  "texto": mascarar(corpo)[:MAX_TEXTO_SESSAO]})
         fatia = mensagens[max(0, inicio - 1): inicio - 1 + quantidade]
         return {"sessao": sessao, "projeto": candidatos[0].parent.name, "mensagens": fatia,
                 "total_mensagens": len(mensagens)}

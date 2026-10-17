@@ -21,11 +21,19 @@ concurrency:
   cancel-in-progress: false
 jobs:
   agente:
-    # Só quem tem escrita no repo aciona (a action confere); etiqueta "agente"
-    # ou menção explícita. "pedido-site" tem esteira própria (pedido-site.yml).
+    # Quem aciona precisa de escrita (a action confere), mas o texto da issue/PR
+    # entra no contexto do agente: issue de estranho etiquetada pelo dono seria
+    # instrução de estranho. Por isso o AUTOR da issue/PR e do comentário também
+    # tem de ser dono ou colaborador. "pedido-site" tem esteira própria.
     if: >-
-      (github.event_name == 'issues' && github.event.label.name == 'agente') ||
-      (github.event_name != 'issues' && contains(github.event.comment.body, '@claude'))
+      (
+        (github.event_name == 'issues' && github.event.label.name == 'agente') ||
+        (github.event_name != 'issues' && contains(github.event.comment.body, '@claude'))
+      ) &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+        github.event.issue.author_association || github.event.pull_request.author_association) &&
+      (github.event_name == 'issues' ||
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

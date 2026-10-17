@@ -77,3 +77,24 @@ async def test_mascara_segredo_nas_sessoes(montar, cofre, cfg):
     sessao(cfg.memoria_pasta, "p", "s3", [("2026-10-01T00:00:00Z", "user", "meu token ghp_colado_sem_querer")])
     r = await chamar(montar(), "memoria_buscar", texto="meu token")
     assert "ghp_colado_sem_querer" not in r.texto
+
+
+async def test_segredo_partido_na_borda_da_janela_nao_vaza(montar, cofre, cfg):
+    # o segredo começa antes da janela do trecho: recortar antes de mascarar
+    # deixava o final dele visível, sem ***
+    segredo = "ghp_" + "x" * 300 + "FIMDOSEGREDO"
+    cofre.gravar("GITHUB_TOKEN", segredo)
+    sessao(cfg.memoria_pasta, "p", "s4", [("2026-10-01T00:00:00Z", "user", f"{segredo} agulha-unica")])
+    r = await chamar(montar(), "memoria_buscar", texto="agulha-unica")
+    assert r.dados["total"] == 1
+    assert "FIMDOSEGREDO" not in r.texto
+
+
+async def test_segredo_partido_no_corte_da_sessao_nao_vaza(montar, cofre, cfg):
+    from mcpires.ferramentas.memoria import MAX_TEXTO_SESSAO
+    segredo = "INICIODOSEGREDO" + "y" * 200
+    cofre.gravar("OUTRO", segredo)
+    texto = "a" * (MAX_TEXTO_SESSAO - 20) + segredo
+    sessao(cfg.memoria_pasta, "p", "s5", [("2026-10-01T00:00:00Z", "user", texto)])
+    r = await chamar(montar(), "memoria_sessao", sessao="s5")
+    assert "INICIODOSEGREDO" not in r.texto
