@@ -36,6 +36,22 @@ def resumir(valor: Any, chave: str = "") -> Any:
     return valor
 
 
+def _mascarar_textos(valor: Any, mascarar) -> Any:
+    """Mascara cada string ANTES de resumir e de virar JSON.
+
+    Mascarar o JSON pronto falhava em dois casos: o resumo corta em 200
+    caracteres (sobrava o começo do segredo) e o json.dumps escapa aspas e
+    quebras de linha (o segredo escapado não casa mais com o valor do cofre).
+    """
+    if isinstance(valor, str):
+        return mascarar(valor)
+    if isinstance(valor, dict):
+        return {k: _mascarar_textos(v, mascarar) for k, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_mascarar_textos(v, mascarar) for v in valor]
+    return valor
+
+
 class Auditoria:
     def __init__(self, arquivo: Path, mascarar=None):
         self.arquivo = arquivo
@@ -50,10 +66,10 @@ class Auditoria:
             "token": token,
             "duracao_ms": round(duracao_ms, 1),
             "ok": ok,
-            "argumentos": resumir(argumentos or {}),
+            "argumentos": resumir(_mascarar_textos(argumentos or {}, self._mascarar)),
         }
         if erro:
-            linha["erro"] = erro[:500]
+            linha["erro"] = self._mascarar(erro)[:500]
         texto = self._mascarar(json.dumps(linha, ensure_ascii=False, default=str))
         self.arquivo.parent.mkdir(parents=True, exist_ok=True)
         with self._trava, open(self.arquivo, "a", encoding="utf-8") as f:
