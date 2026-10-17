@@ -1,0 +1,14 @@
+name: Ajuste de cliente
+description: Mudança no site de um cliente existente. O agente edita só o JSON do cliente e abre um PR.
+title: "Ajuste: "
+labels: ["ajuste"]
+body:
+  - type: input
+    attributes: { label: "Cliente (slug)", placeholder: "clinica-fisio-acao", description: "Nome do arquivo em fabrica/clientes/, sem .json" }
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: O que mudar
+      description: "Uma mudança por issue funciona melhor. Página nova, blog ou loja não cabem num ajuste."
+      placeholder: "Sábado passa a abrir das 8h às 12h."
+    validations: { required: true }

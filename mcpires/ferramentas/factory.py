@@ -24,9 +24,10 @@ from ..github_api import GitHub
 ROTULOS = {
     "agente": ("5319e7", "Tarefa para o Claude Code (workflow agente.yml)"),
     "pedido-site": ("0e8a16", "Pedido de site da Fábrica (workflow pedido-site.yml)"),
+    "ajuste": ("1d76db", "Ajuste em cliente existente (workflow ajuste.yml)"),
     "humano": ("d93f0b", "Precisa de decisão humana"),
 }
-WORKFLOWS = ("agente", "pedido-site", "fabrica", "mcpires")
+WORKFLOWS = ("agente", "pedido-site", "ajuste", "deploy", "fabrica", "mcpires")
 UFS = {"AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR",
        "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"}
 TEMPO_FABRICA = 600

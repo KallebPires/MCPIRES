@@ -44,3 +44,20 @@ test("slug_com_caminho_e_recusado", () => {
   const raiz = raizTemporaria();
   assert.equal(rodar(["build", "../../etc"], { FABRICA_RAIZ: raiz }).status, 2);
 });
+
+test("ajuste_de_cliente_que_nao_existe_e_recusado", () => {
+  const raiz = raizTemporaria();
+  const arq = join(raiz, "corpo.md");
+  writeFileSync(arq, "### Cliente (slug)\n\nnao-existe\n\n### O que mudar\n\nTrocar o horário de sábado.\n");
+  assert.equal(rodar(["ajuste", arq], { FABRICA_RAIZ: raiz }).status, 2);
+});
+
+test("ajuste_valido_devolve_o_slug", () => {
+  const raiz = raizTemporaria();
+  const c = copia(); c.slug = "loja-ok"; gravarCliente(raiz, c);
+  const arq = join(raiz, "corpo.md");
+  writeFileSync(arq, "### Cliente (slug)\n\nloja-ok\n\n### O que mudar\n\nTrocar o horário de sábado.\n");
+  const r = rodar(["ajuste", arq, "--json"], { FABRICA_RAIZ: raiz });
+  assert.equal(r.status, 0);
+  assert.equal(JSON.parse(r.stdout).slug, "loja-ok");
+});

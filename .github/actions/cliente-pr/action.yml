@@ -1,0 +1,128 @@
+# Passos comuns a "pedido de site" e "ajuste": o agente edita só o JSON do
+# cliente, a guarda reprova qualquer outro arquivo, a fábrica valida, builda e
+# avalia, e sai um PR com relatório. Uma cópia só desta regra (antes vivia
+# dentro de pedido-site.yml e teria de ser duplicada para ajustes).
+# Pré-requisito: checkout feito e "npm ci" + Chromium instalados em fabrica/.
+name: cliente-pr
+description: Agente edita fabrica/clientes/<slug>.json, a fábrica avalia e abre um PR.
+inputs:
+  slug: { description: "slug do cliente", required: true }
+  issue: { description: "número da issue de origem", required: true }
+  prompt: { description: "instrução para o agente", required: true }
+  ramo: { description: "branch do PR", required: true }
+  titulo: { description: "título do PR", required: true }
+  rodape: { description: "texto final do corpo do PR", required: false, default: "" }
+  claude_token: { description: "CLAUDE_CODE_OAUTH_TOKEN", required: true }
+  cf_token: { description: "CLOUDFLARE_API_TOKEN (opcional, para a prévia no ar)", required: false, default: "" }
+  cf_conta: { description: "CLOUDFLARE_ACCOUNT_ID (opcional)", required: false, default: "" }
+  gh_token: { description: "token para gh (o github.token do workflow)", required: true }
+outputs:
+  pr: { description: "URL do PR (ou link para abrir)", value: "${{ steps.pr.outputs.url }}" }
+  aprovado: { description: "1 se o avaliador aprovou", value: "${{ steps.avaliar.outputs.aprovado }}" }
+  mudou: { description: "1 se o agente mudou o JSON", value: "${{ steps.guarda.outputs.mudou }}" }
+runs:
+  using: composite
+  steps:
+    - name: Agente edita o JSON do cliente
+      uses: anthropics/claude-code-action@v1
+      with:
+        claude_code_oauth_token: ${{ inputs.claude_token }}
+        claude_args: >-
+          --max-turns 40
+          --allowedTools "Read,Edit,Write,Glob,Grep,Bash(node fabrica/bin/fabrica.mjs validar:*)"
+        prompt: ${{ inputs.prompt }}
+
+    - name: Guarda (o modelo só pode ter mexido no JSON do cliente)
+      id: guarda
+      shell: bash
+      run: |
+        alvo="fabrica/clientes/${{ inputs.slug }}.json"
+        alterados=$( { git diff --name-only; git ls-files --others --exclude-standard; } | sort -u)
+        outros=$(echo "$alterados" | grep -vxF "$alvo" | grep -v '^$' || true)
+        if [ -n "$outros" ]; then echo "arquivos alterados fora do permitido:"; echo "$outros"; exit 1; fi
+        if echo "$alterados" | grep -qxF "$alvo"; then echo "mudou=1" >> "$GITHUB_OUTPUT"; else echo "mudou=0" >> "$GITHUB_OUTPUT"; fi
+
+    - name: "Nada mudou: passa para um humano"
+      if: steps.guarda.outputs.mudou != '1'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.gh_token }}
+      run: |
+        gh issue comment "${{ inputs.issue }}" --body "O agente não mudou o cliente \`${{ inputs.slug }}\`: o pedido provavelmente não cabe no que o molde oferece (ex.: página nova, blog, loja). Marquei como \`humano\`: vira campo novo no schema ou projeto à parte."
+        gh issue edit "${{ inputs.issue }}" --add-label humano || true
+
+    - name: Validar, build e avaliar
+      if: steps.guarda.outputs.mudou == '1'
+      id: avaliar
+      shell: bash
+      working-directory: fabrica
+      run: |
+        s="${{ inputs.slug }}"
+        node bin/fabrica.mjs validar "$s"
+        node bin/fabrica.mjs build "$s"
+        if node bin/fabrica.mjs avaliar "$s" --markdown > "$RUNNER_TEMP/relatorio.md"; then echo "aprovado=1" >> "$GITHUB_OUTPUT"; else echo "aprovado=0" >> "$GITHUB_OUTPUT"; fi
+        cat "$RUNNER_TEMP/relatorio.md" >> "$GITHUB_STEP_SUMMARY"
+        node -e 'const c=require(process.argv[1]);console.log((c.confirmar||[]).map(x=>"- [ ] "+x).join("\n")||"- (nada)")' "$PWD/clientes/$s.json" > "$RUNNER_TEMP/confirmar.md"
+
+    - name: Prévia publicada (só com token da Cloudflare)
+      if: steps.guarda.outputs.mudou == '1'
+      id: previa
+      shell: bash
+      working-directory: fabrica
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cf_token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cf_conta }}
+      run: |
+        if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "url=" >> "$GITHUB_OUTPUT"; exit 0; fi
+        # Prévia que falha não bloqueia o PR: o artefato offline continua lá.
+        url=$(node bin/fabrica.mjs publicar "${{ inputs.slug }}" --preview --json 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console.log(JSON.parse(d).url||"")}catch{console.log("")}})' || true)
+        echo "url=$url" >> "$GITHUB_OUTPUT"
+
+    - name: Prévia do site (artefato)
+      if: steps.guarda.outputs.mudou == '1'
+      uses: actions/upload-artifact@v4
+      with:
+        name: site-${{ inputs.slug }}-${{ inputs.issue }}
+        path: fabrica/dist/${{ inputs.slug }}/
+        retention-days: 30
+
+    - name: Abrir o PR
+      if: steps.guarda.outputs.mudou == '1'
+      id: pr
+      shell: bash
+      # Título e rodapé entram por variável de ambiente: interpolados direto no
+      # script, uma crase no texto (`confirmar`) seria executada como comando.
+      env:
+        GH_TOKEN: ${{ inputs.gh_token }}
+        TITULO: ${{ inputs.titulo }}
+        RODAPE: ${{ inputs.rodape }}
+        RAMO: ${{ inputs.ramo }}
+      run: |
+        s="${{ inputs.slug }}"
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git switch -c "$RAMO"
+        git add "fabrica/clientes/$s.json"
+        git commit -m "$TITULO (#${{ inputs.issue }})"
+        git push -u origin "$RAMO"
+        {
+          echo "Origem: #${{ inputs.issue }} · cliente \`$s\`"
+          echo
+          if [ -n "${{ steps.previa.outputs.url }}" ]; then echo "Prévia no ar: ${{ steps.previa.outputs.url }}"; echo; fi
+          echo "Prévia offline: artefato **site-$s-${{ inputs.issue }}** em [Actions]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) (abra o \`index.html\`)."
+          echo
+          echo "## Avaliação"
+          cat "$RUNNER_TEMP/relatorio.md"
+          echo
+          echo "## Confirmar com o cliente antes de publicar"
+          cat "$RUNNER_TEMP/confirmar.md"
+          echo
+          printf '%s\n' "$RODAPE"
+        } > "$RUNNER_TEMP/pr.md"
+        # Repositório novo não deixa o Actions abrir PR até alguém ligar
+        # "Allow GitHub Actions to create and approve pull requests"; o link de comparar resolve.
+        url=$(gh pr create --title "$TITULO" --body-file "$RUNNER_TEMP/pr.md" --head "$RAMO") \
+          || url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$RAMO?expand=1"
+        echo "url=$url" >> "$GITHUB_OUTPUT"
+        veredito=$([ "${{ steps.avaliar.outputs.aprovado }}" = 1 ] && echo "aprovado" || echo "reprovado, veja o relatório no PR")
+        gh issue comment "${{ inputs.issue }}" --body "Pronto: $url (avaliação: $veredito)."

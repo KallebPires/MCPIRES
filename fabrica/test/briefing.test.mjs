@@ -48,3 +48,10 @@ test("slug_tira_acento_e_simbolo_e_corta_em_40", () => {
   assert.equal(slugificar("  Açaí & Cia — Centro!! "), "acai-cia-centro");
   assert.ok(slugificar("x".repeat(80)).length <= 40);
 });
+
+import { lerAjuste } from "../lib/briefing.mjs";
+
+test("ajuste_do_formulario_vira_slug_e_pedido", () => {
+  const a = lerAjuste("### Cliente (slug)\n\nClinica-Fisio-Acao\n\n### O que mudar\n\nSábado passa a abrir das 8h às 12h.\n");
+  assert.deepEqual(a, { slug: "clinica-fisio-acao", pedido: "Sábado passa a abrir das 8h às 12h." });
+});
