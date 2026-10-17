@@ -14,7 +14,7 @@ from .auditoria import Auditoria
 from .cofre import abrir as abrir_cofre
 from .comum import Recursos
 from .config import Config
-from .ferramentas import areas, factory, github, maquina, memoria
+from .ferramentas import areas, factory, github, maquina, memoria, metricas, navegador
 from .portao import CHAVE_TOKEN, Portao
 
 INSTRUCOES = (
@@ -70,7 +70,7 @@ def criar_mcp(rec: Recursos, auditoria: Auditoria) -> MCPServer:
         instructions=INSTRUCOES,
         middleware=[middleware_auditoria(auditoria)],
     )
-    for modulo in (maquina, areas, memoria, github, factory):
+    for modulo in (maquina, areas, memoria, github, factory, metricas, navegador):
         modulo.registrar(srv, rec)
     return srv
 
