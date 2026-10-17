@@ -234,8 +234,9 @@ footer .credito{grid-column:1/-1;font-size:13px;color:#b9bfb2;border-top:1px sol
     {%- endif %}
     <p class="credito">Fotos: {{ build.creditos_fotos }}. Site feito pela Genesis.</p>
   </div>
+  <!-- Dentro do footer: fora de um landmark o axe acusa "region". -->
+  <a class="wa-float" href="{{ wa }}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">{% include 'partials/whatsapp-icon' %}<span>WhatsApp</span></a>
 </footer>
 
-<a class="wa-float" href="{{ wa }}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">{% include 'partials/whatsapp-icon' %}<span>WhatsApp</span></a>
 </body>
 </html>
