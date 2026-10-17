@@ -13,3 +13,7 @@ Formato: data · decisão · motivo. Mudar qualquer uma é editar aqui no mesmo 
 | 2026-10-17 | `playwright` fixado em 1.56 | Casa com o Chromium 1194 já instalado na máquina de desenvolvimento; não baixa navegador |
 | 2026-10-17 | Título da chamada final "Fale com a gente" em vez de "Fale com a {nome}" | O artigo "a" não serve para todo nome de negócio |
 | 2026-10-17 | `validar --arquivo` confere o slug declarado no próprio arquivo | O exemplo do molde não mora em `clientes/`, então não há nome de arquivo para comparar |
+| 2026-10-17 | Custo zero: a "factory" roda no GitHub Actions com o Claude Code da assinatura (`CLAUDE_CODE_OAUTH_TOKEN`), sem máquina própria | Pedido do Kalleb ("quero zero custo"). Limites: 2.000 min/mês em repositório privado, teto de 6 h por job e o limite de uso da assinatura |
+| 2026-10-17 | Na esteira de pedido, a IA só edita `fabrica/clientes/<slug>.json`; slug, build, avaliação e PR são passos determinísticos do workflow, e um passo de guarda reprova qualquer outro arquivo alterado | O modelo é o gerador; o avaliador e a guarda são o que decide (doutrina "engines, não conversadores") |
+| 2026-10-17 | Esteira de pedido só aceita issue de dono/colaborador | O corpo da issue vai para o prompt; issue de estranho seria instrução de estranho |
+| 2026-10-17 | Sem chave do Pexels, o agente mantém as fotos do exemplo e as põe em `confirmar` | Foto inventada quebraria a página; foto do exemplo é real e o humano troca pela do cliente |

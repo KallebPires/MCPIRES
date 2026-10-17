@@ -12,8 +12,12 @@ e as decisões tomadas fora dela em [`DECISOES.md`](DECISOES.md).
 | T02 | Schema do cliente | feito |
 | T03 | Molde `servico-local` + exemplo | feito |
 | T04 | Build determinístico | feito |
-| T05 | Avaliador (heurísticas + axe) | em andamento |
-| T06–T20 | Lighthouse, fotos, CI, publicação, intake, agente, operação | a fazer (SPEC §8) |
+| T05–T06 | Avaliador (heurísticas, axe, Lighthouse) | feito |
+| T07 | Fotos (Pexels/Unsplash por variável de ambiente) | feito |
+| T08 | CI de PR (`.github/workflows/fabrica.yml`) | feito |
+| T14–T16 | Pedido → agente preenche o JSON → PR (`pedido-site.yml`) | feito, falta o token do Claude |
+| T09–T11 | Publicar na Cloudflare | a fazer (precisa token grátis da Cloudflare) |
+| demais | Ajustes por agente, monitor, relatório mensal | a fazer (SPEC §8) |
 
 ## Uso
 

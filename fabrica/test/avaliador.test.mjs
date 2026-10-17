@@ -7,9 +7,11 @@ import { join } from "node:path";
 import { raizTemporaria, gravarCliente, copia } from "./ajuda.mjs";
 import { build } from "../lib/build.mjs";
 import { avaliar } from "../lib/avaliador/avaliar.mjs";
+import { chromium } from "playwright";
 import { CHROMIUM } from "../lib/avaliador/rede.mjs";
 
-const semNavegador = !CHROMIUM && !process.env.PLAYWRIGHT_BROWSERS_PATH;
+// Chromium fixo (FABRICA_CHROMIUM / máquina de dev) ou o que o Playwright instalou (CI).
+const semNavegador = !CHROMIUM && !existsSync(chromium.executablePath());
 
 test("site_do_exemplo_passa_nas_regras_duras", { skip: semNavegador, timeout: 120000 }, async () => {
   const raiz = raizTemporaria();

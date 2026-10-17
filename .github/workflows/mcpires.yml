@@ -1,0 +1,21 @@
+# CI do MCP (Python). Grátis: runner hospedado do GitHub.
+name: mcpires
+on:
+  pull_request:
+    paths: ["mcpires/**", "tests/**", "pyproject.toml", ".github/workflows/mcpires.yml"]
+  push:
+    branches: [main]
+    paths: ["mcpires/**", "tests/**", "pyproject.toml"]
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q

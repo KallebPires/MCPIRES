@@ -1,0 +1,38 @@
+name: Pedido de site
+description: Briefing de um cliente. Vira um PR com o site gerado e avaliado.
+title: "Site: "
+labels: ["pedido-site"]
+body:
+  - type: markdown
+    attributes:
+      value: "Preencha com dados reais do cliente. O que faltar entra na lista de confirmação do PR; nada é inventado."
+  - type: input
+    attributes: { label: "Nome do negócio", placeholder: "Clínica Fisio Ação" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: "Ramo", placeholder: "fisioterapia esportiva" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: "Cidade", placeholder: "Joinville" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: "UF", placeholder: "SC" }
+    validations: { required: true }
+  - type: input
+    attributes: { label: "WhatsApp", placeholder: "(47) 99999-0000" }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: "Serviços e preços", description: "Um por linha. Preço só se o cliente informou." }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: "Diferenciais", description: "O que o cliente diz que o diferencia." }
+  - type: input
+    attributes: { label: "Endereço" }
+  - type: input
+    attributes: { label: "Instagram", placeholder: "usuario, sem @" }
+  - type: textarea
+    attributes: { label: "Horário", placeholder: "Segunda a sexta: 8h às 18h" }
+  - type: textarea
+    attributes: { label: "Sites de referência", description: "Até 3 links de sites que o cliente gosta." }
+  - type: textarea
+    attributes: { label: "Observações" }

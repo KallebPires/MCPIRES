@@ -1,0 +1,13 @@
+name: Tarefa para o agente
+description: O Claude Code trabalha nesta issue num runner do GitHub e devolve uma branch/PR.
+labels: ["agente"]
+body:
+  - type: textarea
+    attributes:
+      label: O que fazer
+      description: "Formato que funciona: 1 objetivo, arquivo(s)-alvo, mudança mínima, critério de aceite medível."
+      placeholder: |
+        Objetivo: ...
+        Arquivos: ...
+        Aceite: o comando X passa / o teste Y existe
+    validations: { required: true }

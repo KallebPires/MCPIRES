@@ -90,7 +90,6 @@ async function lighthouse(url, corridas) {
  */
 export async function avaliar({ slug, url = null, rapido = false, corridas = 3, hash = null }) {
   const cliente = lerCliente(slug);
-  if (!CHROMIUM && !process.env.PLAYWRIGHT_BROWSERS_PATH) throw erroAmbiente("Chromium não encontrado; defina FABRICA_CHROMIUM ou rode \"npx playwright install chromium\"");
   const { dist, relatorios } = caminhos();
   let srv = null, alvo = url, hashEsperado = hash;
   if (!url) {
@@ -103,7 +102,13 @@ export async function avaliar({ slug, url = null, rapido = false, corridas = 3, 
     alvo = `${srv.url}/${slug}/`;
   }
   const inicio = Date.now();
-  const nav = await navegador();
+  let nav;
+  try {
+    nav = await navegador();
+  } catch (e) {
+    if (srv) await srv.fechar();
+    throw erroAmbiente("não consegui abrir o Chromium; defina FABRICA_CHROMIUM ou rode \"npx playwright install chromium\"", [String(e).split("\n")[0]]);
+  }
   try {
     const medidas = await medir(nav, alvo);
     const design = pontuar({ mobile: medidas.mobile, desktop: medidas.desktop, axe: medidas.axe });
