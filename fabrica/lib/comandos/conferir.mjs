@@ -8,7 +8,7 @@ import { conferir } from "../publicar/conferir.mjs";
 import { erroUso } from "../erros.mjs";
 
 export const descricao = "confere que a URL do cliente responde 200 com o hash do build local";
-export const uso = "conferir <slug> [--url URL] [--tentativas N]";
+export const uso = "conferir <slug> [--url URL] [--tentativas N] [--so-disponibilidade]";
 
 export async function executar(args) {
   const val = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
@@ -19,6 +19,9 @@ export async function executar(args) {
   lerCliente(slug);
   const arq = join(caminhos().dist, slug, "index.html");
   const hash = existsSync(arq) ? /<meta name="fabrica-build" content="([0-9a-f]+)">/.exec(readFileSync(arq, "utf8"))?.[1] ?? null : null;
-  const r = await conferir(url ?? urlPublica(slug), hash, { tentativas: tent ? Number(tent) : 3, intervaloMs: 3000 });
+  // --so-disponibilidade: o monitor quer saber se está no ar, não se está na última versão
+  // (deploy pendente não é queda, e não deve abrir "fora do ar").
+  const esperado = args.includes("--so-disponibilidade") ? null : hash;
+  const r = await conferir(url ?? urlPublica(slug), esperado, { tentativas: tent ? Number(tent) : 3, intervaloMs: 3000 });
   return { ...r, texto: `ok: ${r.url} status ${r.status} hash ${r.hash}` };
 }

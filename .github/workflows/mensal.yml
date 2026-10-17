@@ -1,0 +1,67 @@
+# Relatório mensal (SPEC §7.5): no dia 1, para cada cliente ativo, monta o
+# relatório do mês anterior com o que o GitHub registrou (ajustes mergeados e
+# quedas do monitor) mais a nota atual do avaliador. Sai como artefato e numa
+# issue "Relatório mensal: <slug> <mês>" para o humano encaminhar ao cliente.
+name: mensal
+on:
+  schedule:
+    - cron: "13 11 1 * *"
+  workflow_dispatch:
+    inputs:
+      mes:
+        description: "AAAA-MM (vazio = mês anterior)"
+        required: false
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+defaults:
+  run:
+    working-directory: fabrica
+    shell: bash
+jobs:
+  relatorio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FABRICA_DOMINIO: ${{ vars.FABRICA_DOMINIO }}
+      FABRICA_SEM_METRICAS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: fabrica/package-lock.json
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: gh label create relatorio-mensal --color 0e8a16 --description "Relatório mensal pronto para enviar ao cliente" --force
+      - name: Gerar relatórios
+        env:
+          MES: ${{ inputs.mes }}
+        run: |
+          mes="${MES:-$(date -u -d "$(date -u +%Y-%m-01) -1 day" +%Y-%m)}"
+          gh pr list --state merged --limit 500 --json headRefName,mergedAt,title > "$RUNNER_TEMP/prs.json"
+          gh issue list --label fora-do-ar --state all --limit 500 --json title,createdAt,closedAt > "$RUNNER_TEMP/quedas.json"
+          for s in $(node bin/fabrica.mjs listar --status ativo); do
+            node bin/fabrica.mjs medidas "$s" --mes "$mes" --prs "$RUNNER_TEMP/prs.json" --issues "$RUNNER_TEMP/quedas.json" --json > "$RUNNER_TEMP/m.json"
+            url=$(node -e 'import("./lib/build.mjs").then(m => console.log(m.urlPublica(process.argv[1])))' "$s")
+            nota=$(node bin/fabrica.mjs avaliar "$s" --url "$url" --rapido --json 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{console.log(JSON.parse(d).nota??"")}catch{console.log("")}})' || true)
+            # Desde quando está ativo: primeiro commit que pôs "status": "ativo" no JSON.
+            desde=$(git log --reverse --format=%cI -S'"status": "ativo"' -- "clientes/$s.json" | head -1)
+            node -e '
+              const m = require(process.argv[1]);
+              console.log(JSON.stringify({ ...m, nota: process.argv[2] ? Number(process.argv[2]) : null, monitorAtivoDesde: process.argv[3] || null }));
+            ' "$RUNNER_TEMP/m.json" "$nota" "$desde" > "$RUNNER_TEMP/dados-$s.json"
+            node bin/fabrica.mjs relatorio "$s" --mes "$mes" --dados "$RUNNER_TEMP/dados-$s.json"
+            { echo "Relatório de \`$s\` em $mes: artefato **relatorios** desta execução ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."; echo; echo "Nota atual: ${nota:-sem medida}."; echo; echo "Revise e encaminhe ao cliente; feche a issue quando enviar."; } > "$RUNNER_TEMP/corpo.md"
+            gh issue create --title "Relatório mensal: $s $mes" --label relatorio-mensal --body-file "$RUNNER_TEMP/corpo.md"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relatorios
+          path: fabrica/relatorios/**/mensal-*.html
+          retention-days: 90
+          if-no-files-found: ignore

@@ -1,0 +1,82 @@
+# Monitor (SPEC §7.2): a cada 3 h confere se cada cliente ativo está no ar.
+# Queda abre a issue "Fora do ar: <slug>"; volta fecha a issue. Essas issues
+# são o histórico de disponibilidade do relatório mensal (sem banco).
+# A cada 3 h e não 30 min: em repositório privado o plano grátis tem
+# 2.000 min/mês; 30 min gastaria ~1.440, 3 h gasta ~240.
+name: monitor
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+defaults:
+  run:
+    working-directory: fabrica
+    shell: bash
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FABRICA_DOMINIO: ${{ vars.FABRICA_DOMINIO }}
+      FABRICA_SEM_METRICAS: "1"
+      ALERTA_WEBHOOK_URL: ${{ secrets.ALERTA_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: fabrica/package-lock.json
+      - run: npm ci --omit=dev --no-audit --no-fund
+      - name: Etiquetas
+        run: |
+          gh label create fora-do-ar --color b60205 --description "Site de cliente fora do ar (aberta pelo monitor)" --force
+          gh label create atrasado --color fbca04 --description "Pedido sem PR há mais de 24 h" --force
+      - name: Sites no ar
+        run: |
+          alerta() {
+            [ -z "$ALERTA_WEBHOOK_URL" ] && return 0
+            node -e 'console.log(JSON.stringify({texto: process.argv[1]}))' "$1" \
+              | curl -fsS -X POST -H 'content-type: application/json' --data-binary @- "$ALERTA_WEBHOOK_URL" >/dev/null || true
+          }
+          for s in $(node bin/fabrica.mjs listar --status ativo); do
+            titulo="Fora do ar: $s"
+            aberta=$(gh issue list --label fora-do-ar --state open --limit 100 --json number,title \
+              --jq ".[] | select(.title == \"$titulo\") | .number" | head -1)
+            if node bin/fabrica.mjs conferir "$s" --so-disponibilidade --tentativas 3 > "$RUNNER_TEMP/c.txt" 2>&1; then
+              echo "$s: no ar"
+              if [ -n "$aberta" ]; then
+                gh issue close "$aberta" --comment "Voltou ao ar ($(date -u +%FT%TZ)). $(head -c 500 "$RUNNER_TEMP/c.txt")"
+                alerta "✅ $s voltou ao ar"
+              fi
+            else
+              echo "$s: FORA DO AR"; cat "$RUNNER_TEMP/c.txt"
+              if [ -z "$aberta" ]; then
+                { echo "O monitor não conseguiu abrir o site de \`$s\` em 3 tentativas ($(date -u +%FT%TZ))."; echo; echo '```'; head -c 2000 "$RUNNER_TEMP/c.txt"; echo '```'; echo; echo "Esta issue fecha sozinha quando o site voltar. O tempo aberta entra na disponibilidade do relatório mensal."; } > "$RUNNER_TEMP/corpo.md"
+                gh issue create --title "$titulo" --label fora-do-ar --body-file "$RUNNER_TEMP/corpo.md"
+                alerta "🔴 $s fora do ar"
+              fi
+            fi
+          done
+      - name: Pedidos parados há mais de 24 h
+        run: |
+          gh issue list --label pedido-site --state open --limit 100 --json number,createdAt,labels,comments > "$RUNNER_TEMP/pedidos.json"
+          node -e '
+            const p = require(process.argv[1]);
+            const dia = 24 * 3600 * 1000;
+            for (const i of p) {
+              const velho = Date.now() - Date.parse(i.createdAt) > dia;
+              const marcado = i.labels.some((l) => l.name === "atrasado");
+              const pronto = i.comments.some((c) => /^Pronto: /.test(c.body) || /^Site gerado: /.test(c.body));
+              if (velho && !marcado && !pronto) console.log(i.number);
+            }' "$RUNNER_TEMP/pedidos.json" | while read -r n; do
+            gh issue edit "$n" --add-label atrasado
+            gh issue comment "$n" --body "Pedido parado há mais de 24 h sem PR. Veja a última execução do workflow pedido-site em Actions."
+          done

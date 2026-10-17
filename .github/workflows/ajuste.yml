@@ -59,7 +59,9 @@ jobs:
           slug: ${{ steps.ajuste.outputs.slug }}
           issue: ${{ github.event.issue.number }}
           ramo: ajuste/${{ steps.ajuste.outputs.slug }}-${{ github.event.issue.number }}
-          titulo: "Ajuste: ${{ steps.ajuste.outputs.slug }}"
+          # Título da issue ("Ajuste: sábado das 8h às 12h"): é o que vai para o
+          # relatório mensal do cliente. A ação composta usa por variável de ambiente.
+          titulo: ${{ github.event.issue.title }}
           rodape: "Ao fazer o merge, o deploy publica a mudança se o cliente estiver `ativo`."
           claude_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           cf_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}

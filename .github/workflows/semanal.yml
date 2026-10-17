@@ -1,0 +1,45 @@
+# Avaliação semanal (SPEC §7.2): o avaliador completo (com Lighthouse) contra a
+# URL real de cada cliente ativo. Reprovou: abre "Regressão: <slug>" com o relatório.
+name: semanal
+on:
+  schedule:
+    - cron: "23 9 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+defaults:
+  run:
+    working-directory: fabrica
+    shell: bash
+jobs:
+  avaliar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FABRICA_DOMINIO: ${{ vars.FABRICA_DOMINIO }}
+      FABRICA_SEM_METRICAS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: fabrica/package-lock.json
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: gh label create regressao --color d93f0b --description "Site de cliente reprovou na avaliação semanal" --force
+      - name: Avaliar sites no ar
+        run: |
+          for s in $(node bin/fabrica.mjs listar --status ativo); do
+            url=$(node -e 'import("./lib/build.mjs").then(m => console.log(m.urlPublica(process.argv[1])))' "$s")
+            if node bin/fabrica.mjs avaliar "$s" --url "$url" --markdown > "$RUNNER_TEMP/$s.md" 2>&1; then
+              echo "$s: aprovado"
+            else
+              titulo="Regressão: $s"
+              aberta=$(gh issue list --label regressao --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$titulo\") | .number" | head -1)
+              if [ -n "$aberta" ]; then gh issue comment "$aberta" --body-file "$RUNNER_TEMP/$s.md"
+              else gh issue create --title "$titulo" --label regressao --body-file "$RUNNER_TEMP/$s.md"; fi
+            fi
+            cat "$RUNNER_TEMP/$s.md" >> "$GITHUB_STEP_SUMMARY"
+          done

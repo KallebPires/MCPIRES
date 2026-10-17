@@ -18,7 +18,8 @@ e as decisões tomadas fora dela em [`DECISOES.md`](DECISOES.md).
 | T14–T16 | Pedido → agente preenche o JSON → PR (`pedido-site.yml`) | feito, falta o token do Claude |
 | T09–T11 | Publicar, despublicar e conferir na Cloudflare (`deploy.yml`) | feito, falta o token grátis da Cloudflare |
 | T17 | Ajustes por agente (`ajuste.yml`) | feito, falta o token do Claude |
-| demais | Monitor, relatório mensal | a fazer (SPEC §8) |
+| T18–T19 | Monitor a cada 3 h, avaliação semanal e relatório mensal | feito |
+| T12 | Métricas da factory | no MCP (`factory_metricas`), a fazer |
 
 ## Uso
 
