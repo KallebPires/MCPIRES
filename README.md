@@ -22,6 +22,11 @@ por HTTPS (streamable HTTP) para usar como *custom connector* no claude.ai e no 
 | `quadro` | issues de agente/pedido-site/humano, últimas execuções dos workflows e PRs abertos |
 | `factory_preparar` | cria as etiquetas que a factory usa e confere se o segredo do Claude existe |
 | `fabrica` | roda a CLI da Fábrica de Sites local (`validar`, `build`, `avaliar`, `novo`, `fotos`, `briefing`) |
+| `factory_metricas` | painel medido no GitHub: horas do pedido ao PR, sites e ajustes entregues, minutos de Actions (teto grátis 2.000/mês) e minutos humanos (`/tempo 25m motivo`) |
+| `navegar` | captura de tela de uma URL, devolvida como imagem (usa o navegador da fábrica) |
+| `cloudflare_inventario` / `cloudflare_dns` / `cloudflare_cache` / `cloudflare_rest` | zonas e Workers; DNS listar/criar/apagar; limpar cache; API v4 direta (escrita só com `confirmar=True`) |
+| `search_console_sites` / `_estado` / `_inspecionar` / `_sitemap` | Google Search Console por conta de serviço: desempenho, indexação de uma URL, sitemaps (enviar/apagar com `confirmar=True`) |
+| `meta_posts` / `meta_insights` | Instagram profissional: listar, publicar imagem (sem inversa pela API, exige `confirmar=True`) e métricas de um post |
 
 ## A factory sem máquina (custo zero)
 
@@ -43,6 +48,14 @@ Para ligar (uma vez):
    github.com/apps/claude).
 4. Crie as etiquetas: `factory_preparar(confirmar=True)` pelo MCP, ou à mão (`agente`, `pedido-site`, `humano`).
 5. Os workflows rodam a partir da `main`: o PR desta branch precisa estar mergeado.
+
+### Segredos das integrações (todos opcionais)
+
+| Segredo no cofre | Para | Como obter |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` (+ `cloudflare.conta`) | `cloudflare_*` | Cloudflare → My Profile → API Tokens (Zone DNS Edit, Cache Purge, Workers Scripts Read) |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | `search_console_*` | Google Cloud → conta de serviço → chave JSON; adicione o e-mail dela como usuário no Search Console |
+| `META_ACCESS_TOKEN` (+ `meta.ig_usuario`) | `meta_*` | Meta for Developers → token de longa duração com `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights` |
 
 ## Regras de segurança (como estão implementadas)
 
