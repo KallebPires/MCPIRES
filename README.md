@@ -17,6 +17,32 @@ por HTTPS (streamable HTTP) para usar como *custom connector* no claude.ai e no 
 | `github_prs` / `github_ci` | PRs e CI (check-runs + statuses) |
 | `github_merge` / `github_reverter_pr` | merge e a inversa (PR de reversão) — só com `confirmar=True` |
 | `github_issues` / `github_issue_ler` / `github_issue_criar` / `github_issue_fechar` | issues; criar e fechar só com `confirmar=True` |
+| `agente_despachar` | cria issue `agente`: o Claude Code trabalha nela no GitHub Actions e devolve PR (só com `confirmar=True`) |
+| `site_pedir` | cria issue `pedido-site`: a Fábrica gera, avalia e abre PR com o site (só com `confirmar=True`) |
+| `quadro` | issues de agente/pedido-site/humano, últimas execuções dos workflows e PRs abertos |
+| `factory_preparar` | cria as etiquetas que a factory usa e confere se o segredo do Claude existe |
+| `fabrica` | roda a CLI da Fábrica de Sites local (`validar`, `build`, `avaliar`, `novo`, `fotos`, `briefing`) |
+
+## A factory sem máquina (custo zero)
+
+A execução dos agentes não roda nesta máquina: roda no GitHub Actions, com o Claude Code da
+assinatura. O MCP só cria as issues que acordam os workflows e lê o estado.
+
+| Workflow | Disparo | Faz |
+|---|---|---|
+| `agente.yml` | issue com etiqueta `agente` ou comentário `@claude` | Claude Code trabalha numa branch e responde na issue |
+| `pedido-site.yml` | issue `pedido-site` (formulário ou `site_pedir`) | slug por regra → Claude preenche só o JSON → validar/build/avaliar → PR com relatório |
+| `fabrica.yml` / `mcpires.yml` | PR | CI grátis |
+
+Para ligar (uma vez):
+
+1. No seu computador: `claude setup-token` e salve o resultado como segredo
+   `CLAUDE_CODE_OAUTH_TOKEN` em Settings → Secrets and variables → Actions.
+2. Settings → Actions → General → marque *Allow GitHub Actions to create and approve pull requests*.
+3. Instale o app do Claude no repositório (`/install-github-app` no Claude Code, ou
+   github.com/apps/claude).
+4. Crie as etiquetas: `factory_preparar(confirmar=True)` pelo MCP, ou à mão (`agente`, `pedido-site`, `humano`).
+5. Os workflows rodam a partir da `main`: o PR desta branch precisa estar mergeado.
 
 ## Regras de segurança (como estão implementadas)
 

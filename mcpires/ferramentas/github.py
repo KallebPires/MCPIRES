@@ -8,13 +8,10 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-import httpx2
 from mcp.server.mcpserver import MCPServer
 
-from ..cofre import ErroCofre
 from ..comum import Erro, Recursos, plano
-
-TEMPO = 30.0
+from ..github_api import GitHub
 
 
 def resumo_ci(check_runs: list[dict], status: dict) -> dict:
@@ -36,42 +33,10 @@ def resumo_ci(check_runs: list[dict], status: dict) -> dict:
 
 
 def registrar(srv: MCPServer, rec: Recursos) -> None:
-    cfg = rec.cfg
-    fabrica = rec.http or httpx2.AsyncClient
-
-    def _repo(repo: str | None) -> str:
-        r = repo or cfg.github_repo_padrao
-        if not r or r.count("/") != 1:
-            raise Erro("informe repo='dono/nome' (ou configure github.repo_padrao)")
-        return r
-
-    def _cliente() -> Any:
-        try:
-            token = rec.cofre.obter(cfg.github_segredo)
-        except ErroCofre:
-            raise Erro(f"segredo {cfg.github_segredo} ausente; grave com: mcpires segredo gravar "
-                       f"{cfg.github_segredo}") from None
-        return fabrica(
-            base_url=cfg.github_api,
-            timeout=TEMPO,
-            headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-                     "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "mcpires"},
-        )
-
-    async def _pedir(metodo: str, caminho: str, **kw: Any) -> Any:
-        async with _cliente() as c:
-            r = await c.request(metodo, caminho, **kw)
-        if r.status_code >= 400:
-            try:
-                msg = r.json().get("message", "")
-            except ValueError:
-                msg = r.text[:200]
-            raise Erro(f"GitHub respondeu {r.status_code} em {metodo} {caminho}: {msg}")
-        return r.json() if r.content else {}
-
-    def _url_graphql() -> str:
-        api = cfg.github_api
-        return api[: -len("/v3")] + "/graphql" if api.endswith("/api/v3") else api + "/graphql"
+    gh = GitHub(rec)
+    _repo = gh.repo
+    _pedir = gh.pedir
+    _url_graphql = gh.url_graphql
 
     async def _ci(repo: str, sha: str) -> dict[str, Any]:
         runs = await _pedir("GET", f"/repos/{repo}/commits/{sha}/check-runs", params={"per_page": 100})

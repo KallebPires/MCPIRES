@@ -37,3 +37,6 @@ pasta = "~/.claude/projects"
 [github]
 segredo = "GITHUB_TOKEN"  # nome no cofre (token fine-grained)
 repo_padrao = ""          # ex.: "dono/repo"
+
+[fabrica]
+# pasta = "~/mcpires/fabrica"   # pasta fabrica/ deste repositório (ferramenta "fabrica")

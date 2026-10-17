@@ -77,6 +77,8 @@ class Config:
     github_api: str = "https://api.github.com"
     github_segredo: str = "GITHUB_TOKEN"
     github_repo_padrao: str = ""
+    # fábrica de sites (pasta fabrica/ deste repositório, para a ferramenta "fabrica")
+    fabrica_pasta: Path | None = None
 
     @property
     def hosts_permitidos(self) -> list[str]:
@@ -108,6 +110,7 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
     are = bruto.get("areas", {})
     mem = bruto.get("memoria", {})
     gh = bruto.get("github", {})
+    fab = bruto.get("fabrica", {})
 
     return Config(
         home=home,
@@ -133,4 +136,5 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
         github_api=str(gh.get("api", "https://api.github.com")).rstrip("/"),
         github_segredo=str(gh.get("segredo", "GITHUB_TOKEN")),
         github_repo_padrao=str(gh.get("repo_padrao", "")),
+        fabrica_pasta=_caminho(fab["pasta"], home) if fab.get("pasta") else None,
     )
