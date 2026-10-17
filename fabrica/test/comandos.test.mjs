@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { rodar } from "./cli.test.mjs";
-import { raizTemporaria } from "./ajuda.mjs";
+import { raizTemporaria, gravarCliente, copia } from "./ajuda.mjs";
 
 test("novo_cria_rascunho_com_tudo_a_confirmar_e_build_funciona", () => {
   const raiz = raizTemporaria();
@@ -23,12 +23,11 @@ test("validar_sai_um_com_a_lista_de_erros", () => {
   assert.match(r.stderr, /marca: campo obrigatório ausente/);
 });
 
-test("remover_recusa_cliente_publicado", () => {
+test("remover_recusa_cliente_ativo_no_ar", () => {
   const raiz = raizTemporaria();
   const env = { FABRICA_RAIZ: raiz, FABRICA_SEM_METRICAS: "1" };
-  rodar(["novo", "pub"], env);
-  mkdirSync(join(raiz, "publicados"), { recursive: true });
-  writeFileSync(join(raiz, "publicados", "pub.json"), "{}");
+  const c = copia(); c.slug = "pub"; c.status = "ativo"; c.confirmar = [];
+  gravarCliente(raiz, c);
   assert.equal(rodar(["remover", "pub"], env).status, 2);
   assert.ok(existsSync(join(raiz, "clientes", "pub.json")));
 });
