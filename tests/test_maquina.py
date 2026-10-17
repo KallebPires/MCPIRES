@@ -139,3 +139,17 @@ async def test_segredos_lista_so_nomes(montar, cofre):
     r = await chamar(montar(), "segredos")
     assert r.dados["nomes"] == ["GITHUB_TOKEN"]
     assert "ghp_nao_aparece_nunca" not in r.texto
+
+
+async def test_segredo_partido_no_corte_da_saida_nao_vaza(montar, cofre):
+    # o segredo atravessa a borda dos 60 kB: cortar antes de mascarar
+    # devolvia o final dele em claro
+    segredo = "S" * 40 + "FIMDOSEGREDO"
+    cofre.gravar("API_TOKEN", segredo)
+    cauda = 60_000 - 20
+    r = await chamar(montar(), "executar",
+                     comando=f'printf "%s" "$API_TOKEN"; head -c {cauda} /dev/zero | tr "\\0" a',
+                     segredos=["API_TOKEN"])
+    assert r.dados["cortado"] is True
+    assert "FIMDOSEGREDO" not in r.dados["saida"]
+    assert len(r.dados["saida"].encode()) <= 60_000

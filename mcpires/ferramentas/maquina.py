@@ -21,6 +21,9 @@ from ..comum import Erro, Recursos, dentro_de
 TEMPO_MAXIMO = 900
 LIMITE_SAIDA = 60_000
 LIMITE_LEITURA = 256_000
+# folga lida além do limite: o corte acontece DEPOIS de mascarar, senão um
+# segredo partido na borda do corte escapa do *** (vazava o pedaço final)
+MARGEM_MASCARA = 4096
 PROC = Path("/proc")
 
 
@@ -45,11 +48,12 @@ def _matar_grupo(pid: int, espera: float = 3.0) -> None:
 
 
 async def rodar(comando: str, pasta: Path, tempo_limite: float, env_extra: dict[str, str],
-                limite: int = LIMITE_SAIDA) -> dict:
+                limite: int = LIMITE_SAIDA, mascarar=None) -> dict:
     """Roda `bash -c comando` num grupo de processos próprio.
 
     No tempo-limite mata o grupo inteiro (TERM, depois KILL). A saída
     (stdout+stderr juntos) é guardada num buffer que mantém só o fim.
+    mascarar: aplicado antes do corte final (ver MARGEM_MASCARA).
     """
     inicio = time.monotonic()
     proc = await asyncio.create_subprocess_exec(
@@ -67,8 +71,8 @@ async def rodar(comando: str, pasta: Path, tempo_limite: float, env_extra: dict[
         while chunk := await proc.stdout.read(65536):
             total += len(chunk)
             buf.extend(chunk)
-            if len(buf) > 2 * limite:
-                del buf[:-limite]
+            if len(buf) > 2 * (limite + MARGEM_MASCARA):
+                del buf[:-(limite + MARGEM_MASCARA)]
 
     leitor = asyncio.create_task(ler())
     esgotado = False
@@ -84,11 +88,14 @@ async def rodar(comando: str, pasta: Path, tempo_limite: float, env_extra: dict[
     except TimeoutError:
         leitor.cancel()
 
-    saida = bytes(buf[-limite:])
+    texto = bytes(buf[-(limite + MARGEM_MASCARA):]).decode("utf-8", errors="replace")
+    if mascarar:
+        texto = mascarar(texto)
+    saida = texto[-limite:]
     return {
         "codigo": proc.returncode,
-        "saida": saida.decode("utf-8", errors="replace"),
-        "cortado": total > len(saida),
+        "saida": saida,
+        "cortado": total > len(saida.encode()),
         "bytes_totais": total,
         "tempo_esgotado": esgotado,
         "duracao_s": round(time.monotonic() - inicio, 3),
@@ -174,9 +181,7 @@ def registrar(srv: MCPServer, rec: Recursos) -> None:
             env = rec.cofre.ambiente(segredos or [])
         except ErroCofre as e:
             raise Erro(str(e)) from None
-        r = await rodar(comando, dir_trabalho, tempo_limite, env)
-        r["saida"] = rec.cofre.mascarar(r["saida"])
-        return r
+        return await rodar(comando, dir_trabalho, tempo_limite, env, mascarar=rec.cofre.mascarador())
 
     @srv.tool()
     def ler_arquivo(caminho: str, inicio: int = 1, quantidade: int = 400) -> dict[str, Any]:
