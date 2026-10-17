@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+# nunca versionar estado local
+config.toml
+tokens.json
+cofre/
+*.bundle

@@ -1,0 +1,21 @@
+# Instalado por deploy/instalar.sh (__USUARIO__ e __HOME__ são trocados lá).
+[Unit]
+Description=mcpires - servidor MCP pessoal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USUARIO__
+Environment=MCPIRES_HOME=__HOME__/.mcpires
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=__HOME__
+ExecStart=/opt/mcpires/.venv/bin/mcpires servir
+Restart=on-failure
+RestartSec=3
+# mata também os comandos que o `executar` deixou rodando
+KillMode=control-group
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target
