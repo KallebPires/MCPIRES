@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relatório {{ mes_nome }} · {{ marca.nome }}</title>
+<style>
+/* Relatório mensal do cliente (SPEC §7.5): o que a mensalidade comprou no mês.
+   Só números medidos: disponibilidade das quedas registradas pelo monitor, nota do avaliador
+   e ajustes mergeados. Nada estimado. */
+:root{--primary:{{ tema.cor_primaria }};--ink:#12140f;--soft:#4f5549;--line:#e2e6de}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:var(--ink);background:#f7f8f5}
+main{max-width:720px;margin:0 auto;padding:40px 24px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 12px}
+.sub{color:var(--soft);margin:0 0 24px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+.kpi b{display:block;font-size:28px;color:var(--primary)}.kpi span{color:var(--soft);font-size:14px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+.vazio{color:var(--soft)}footer{margin-top:40px;color:var(--soft);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>{{ marca.nome }}</h1>
+  <p class="sub">Relatório de {{ mes_nome }} · <a href="{{ url }}">{{ url }}</a></p>
+  <div class="kpis">
+    <div class="kpi"><b>{{ disponibilidade }}</b><span>do tempo no ar (verificado a cada 3 h)</span></div>
+    <div class="kpi"><b>{{ nota }}</b><span>nota de qualidade (0–100)</span></div>
+    <div class="kpi"><b>{{ ajustes.size }}</b><span>ajuste(s) feito(s)</span></div>
+  </div>
+  <h2>Ajustes do mês</h2>
+  {%- if ajustes.size > 0 %}
+  <table><tr><th>Data</th><th>O que mudou</th></tr>
+  {%- for a in ajustes %}<tr><td>{{ a.data }}</td><td>{{ a.titulo }}</td></tr>{% endfor %}
+  </table>
+  {%- else %}<p class="vazio">Nenhum ajuste pedido neste mês.</p>{% endif %}
+  <h2>Incidentes</h2>
+  {%- if incidentes.size > 0 %}
+  <table><tr><th>Data</th><th>O que houve</th></tr>
+  {%- for i in incidentes %}<tr><td>{{ i.data }}</td><td>{{ i.titulo }}</td></tr>{% endfor %}
+  </table>
+  {%- else %}<p class="vazio">Nenhum incidente: o site ficou no ar o mês todo.</p>{% endif %}
+  <footer>Site mantido pela Genesis. Dúvidas ou pedidos de ajuste: responda esta mensagem.</footer>
+</main>
+</body>
+</html>
