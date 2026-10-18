@@ -94,7 +94,7 @@ async def test_preparar_cria_so_as_etiquetas_que_faltam(montar, gh):
     gh.rota("GET", "/repos/eu/loja/labels/agente", {"name": "agente"})
     gh.rota("POST", "/repos/eu/loja/labels", {"name": "ok"}, status=201)
     r = await chamar(montar(http=gh.fabrica), "factory_preparar", confirmar=True)
-    assert sorted(r.dados["etiquetas_criadas"]) == ["humano", "pedido-site"]
+    assert sorted(r.dados["etiquetas_criadas"]) == ["ajuste", "humano", "pedido-site"]
     assert "ausente" in r.dados["segredo_claude"]
 
 

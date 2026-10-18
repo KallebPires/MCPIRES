@@ -22,3 +22,6 @@ Formato: data · decisão · motivo. Mudar qualquer uma é editar aqui no mesmo 
 | 2026-10-18 | `deploy.yml` sem token da Cloudflare termina verde, com "publicação pulada" no resumo | Vermelho permanente por falta de configuração ensina a ignorar vermelho |
 | 2026-10-18 | Regra "quais clientes uma mudança afeta" virou o comando `afetados`, usado pelo CI e pelo deploy | Era shell duplicado nos dois workflows (regra "reuse antes de criar") |
 | 2026-10-18 | `wrangler` 4 como devDependency, chamado com `npx --no-install` | Versão fixa no lockfile; nada é baixado na hora do deploy |
+| 2026-10-18 | Ajuste: o agente edita o JSON direto (Claude Code), sem o comando `ajustar` com JSON Patch da SPEC §7.4 | A guarda (só o JSON do cliente pode mudar) + o diff do PR já dão o que o JSON Patch daria: estrago limitado e mudança legível. Menos uma peça |
+| 2026-10-18 | Passos comuns de pedido e ajuste numa ação composta (`.github/actions/cliente-pr`) | Uma cópia só da regra agente → guarda → avaliar → PR |
+| 2026-10-18 | Ajuste que o agente não consegue fazer no schema não abre PR: comenta na issue e marca `humano` | Pedido fora do molde é sinal de produto (campo novo para todos ou projeto pago), não um PR vazio |

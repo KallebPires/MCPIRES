@@ -17,7 +17,8 @@ e as decisões tomadas fora dela em [`DECISOES.md`](DECISOES.md).
 | T08 | CI de PR (`.github/workflows/fabrica.yml`) | feito |
 | T14–T16 | Pedido → agente preenche o JSON → PR (`pedido-site.yml`) | feito, falta o token do Claude |
 | T09–T11 | Publicar, despublicar e conferir na Cloudflare (`deploy.yml`) | feito, falta o token grátis da Cloudflare |
-| demais | Ajustes por agente, monitor, relatório mensal | a fazer (SPEC §8) |
+| T17 | Ajustes por agente (`ajuste.yml`) | feito, falta o token do Claude |
+| demais | Monitor, relatório mensal | a fazer (SPEC §8) |
 
 ## Uso
 

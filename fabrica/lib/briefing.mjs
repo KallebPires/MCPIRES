@@ -44,3 +44,18 @@ export function lerBriefing(corpo) {
   const slug = campos.nome ? slugificar(campos.nome) : "";
   return { slug: slug.length >= 3 ? slug : "", campos, faltando };
 }
+
+/**
+ * Corpo de uma issue de ajuste (.github/ISSUE_TEMPLATE/ajuste.yml): qual cliente
+ * e o que mudar. O slug é conferido contra clientes/ por quem chama.
+ * @param {string} corpo @returns {{ slug: string, pedido: string }}
+ */
+export function lerAjuste(corpo) {
+  const campos = /** @type {Record<string, string>} */ ({});
+  for (const parte of String(corpo).replace(/\r\n/g, "\n").split(/^### /m).slice(1)) {
+    const [rotulo, ...resto] = parte.split("\n");
+    const valor = resto.join("\n").trim();
+    if (!SEM_RESPOSTA.has(valor)) campos[rotulo.trim()] = valor;
+  }
+  return { slug: (campos["Cliente (slug)"] || "").trim().toLowerCase(), pedido: campos["O que mudar"] || "" };
+}
