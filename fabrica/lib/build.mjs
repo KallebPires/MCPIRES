@@ -19,7 +19,9 @@ const VERSAO_LIQUID = createRequire(import.meta.url)("liquidjs/package.json").ve
 const ARQUIVOS_MOTOR = [fileURLToPath(import.meta.url)];
 
 export const dominio = () => process.env.FABRICA_DOMINIO || "genesisinnovation.io";
-export const urlPublica = (slug) => `https://${slug}.${dominio()}/`;
+// Domínio próprio (padrão genesisinnovation.io): <slug>.<domínio>. Sem domínio
+// (FABRICA_DOMINIO=<conta>.workers.dev): o endereço grátis do Worker fab-<slug>.
+export const urlPublica = (slug) => dominio().endsWith(".workers.dev") ? `https://fab-${slug}.${dominio()}/` : `https://${slug}.${dominio()}/`;
 
 /** R$ 1.234,56 sem depender do ICU do Node (o HTML tem de ser idêntico em qualquer máquina). */
 export function brl(centavos) {

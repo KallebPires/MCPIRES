@@ -16,7 +16,7 @@ e as decisões tomadas fora dela em [`DECISOES.md`](DECISOES.md).
 | T07 | Fotos (Pexels/Unsplash por variável de ambiente) | feito |
 | T08 | CI de PR (`.github/workflows/fabrica.yml`) | feito |
 | T14–T16 | Pedido → agente preenche o JSON → PR (`pedido-site.yml`) | feito, falta o token do Claude |
-| T09–T11 | Publicar na Cloudflare | a fazer (precisa token grátis da Cloudflare) |
+| T09–T11 | Publicar, despublicar e conferir na Cloudflare (`deploy.yml`) | feito, falta o token grátis da Cloudflare |
 | demais | Ajustes por agente, monitor, relatório mensal | a fazer (SPEC §8) |
 
 ## Uso
@@ -30,6 +30,8 @@ node bin/fabrica.mjs --help
 node bin/fabrica.mjs novo meu-cliente      # cria clientes/meu-cliente.json a partir do exemplo
 node bin/fabrica.mjs validar meu-cliente   # confere o schema
 node bin/fabrica.mjs build meu-cliente     # gera dist/meu-cliente/index.html
+node bin/fabrica.mjs avaliar meu-cliente   # mede e aprova ou reprova
+node bin/fabrica.mjs publicar meu-cliente  # põe no ar e confere (precisa CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID)
 ```
 
 Códigos de saída: `0` ok, `1` dado do cliente, `2` uso, `3` ambiente, `4` externo.
