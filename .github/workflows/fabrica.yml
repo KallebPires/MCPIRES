@@ -1,0 +1,73 @@
+# CI da Fábrica de Sites: testes + validar/build/avaliar de cada cliente afetado.
+# Mudou o molde ou o motor? Avalia todos, porque o molde é de todos (SPEC §7.2).
+name: fabrica
+on:
+  pull_request:
+    paths: ["fabrica/**", ".github/workflows/fabrica.yml"]
+  push:
+    branches: [main]
+    paths: ["fabrica/**"]
+permissions:
+  contents: read
+  pull-requests: write
+defaults:
+  run:
+    working-directory: fabrica
+jobs:
+  fabrica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: fabrica/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+        env:
+          FABRICA_SEM_METRICAS: "1"
+      - name: Clientes afetados
+        id: afetados
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          mudou=$(git diff --name-only "$base" HEAD -- . || true)
+          if echo "$mudou" | grep -qE '^fabrica/(moldes|lib|bin)/'; then
+            slugs=$(ls clientes/*.json 2>/dev/null | xargs -rn1 basename | sed 's/\.json$//' | tr '\n' ' ')
+          else
+            slugs=$(echo "$mudou" | grep -E '^fabrica/clientes/[^/]+\.json$' | xargs -rn1 basename | sed 's/\.json$//' | tr '\n' ' ')
+          fi
+          echo "slugs=$slugs" >> "$GITHUB_OUTPUT"
+          echo "clientes afetados: ${slugs:-nenhum}"
+      - name: Validar, build e avaliar
+        if: steps.afetados.outputs.slugs != ''
+        env:
+          FABRICA_SEM_METRICAS: "1"
+        run: |
+          falhou=0
+          : > relatorio.md
+          for s in ${{ steps.afetados.outputs.slugs }}; do
+            node bin/fabrica.mjs validar "$s" || { falhou=1; continue; }
+            node bin/fabrica.mjs build "$s" || { falhou=1; continue; }
+            node bin/fabrica.mjs avaliar "$s" --markdown >> relatorio.md || falhou=1
+            echo >> relatorio.md
+          done
+          cat relatorio.md >> "$GITHUB_STEP_SUMMARY"
+          exit $falhou
+      - name: Prévia dos sites (artefato)
+        if: always() && steps.afetados.outputs.slugs != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: sites
+          path: fabrica/dist/
+          retention-days: 14
+      - name: Comentar o relatório no PR
+        if: always() && github.event_name == 'pull_request' && steps.afetados.outputs.slugs != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s relatorio.md && gh pr comment "${{ github.event.pull_request.number }}" --body-file relatorio.md || true

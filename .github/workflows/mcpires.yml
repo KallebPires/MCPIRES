@@ -1,0 +1,31 @@
+# CI do MCP (Python). Grátis: runner hospedado do GitHub.
+name: mcpires
+on:
+  # fabrica/bin, lib e package.json entram porque tests/test_factory.py roda a CLI
+  # da fábrica de verdade (contrato Python -> Node).
+  pull_request:
+    paths: ["mcpires/**", "tests/**", "pyproject.toml", ".github/workflows/mcpires.yml",
+            "fabrica/bin/**", "fabrica/lib/**", "fabrica/package*.json"]
+  push:
+    branches: [main]
+    paths: ["mcpires/**", "tests/**", "pyproject.toml", "fabrica/bin/**", "fabrica/lib/**", "fabrica/package*.json"]
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # Só as dependências de execução (zod, liquidjs): sem elas a CLI da fábrica
+      # quebra no import e o teste de contrato lê código 1 em vez do esperado.
+      - run: npm ci --omit=dev --no-audit --no-fund
+        working-directory: fabrica
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q

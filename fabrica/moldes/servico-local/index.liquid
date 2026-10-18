@@ -1,0 +1,242 @@
+{%- comment -%} assign, não capture: capture escaparia o texto e o {{ wa }} escaparia de novo (&amp;amp;). {%- endcomment -%}
+{%- assign wa_texto = contato.mensagem_whatsapp | uri -%}
+{%- assign wa = "https://wa.me/" | append: contato.whatsapp | append: "?text=" | append: wa_texto -%}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ marca.nome }} · {{ marca.cidade }}/{{ marca.uf }}</title>
+<meta name="description" content="{{ marca.descricao }}">
+<meta name="fabrica-build" content="{{ build.hash }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ marca.nome }}">
+<meta property="og:description" content="{{ marca.descricao }}">
+<meta property="og:image" content="{{ hero.foto.url }}">
+<meta property="og:url" content="{{ build.url }}">
+<link rel="canonical" href="{{ build.url }}">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={{ build.fonte_google }}&display=swap">
+<script type="application/ld+json">{{ build.json_ld | raw }}</script>
+<style>
+/* Molde servico-local: negócio de serviço local (academia, clínica, estúdio,
+   escritório). Nasceu do servico-fullbleed da bancada antiga: seções de foto
+   em tela cheia, sem card nem badge de desconto. Diferenças que viraram regra
+   (SPEC §4): toda ação abre o WhatsApp do cliente, rodapé com dado real,
+   metadados e LocalBusiness para SEO local, imagens com tamanho declarado
+   para não pular a página (CLS). */
+:root{
+  --primary:{{ tema.cor_primaria }}; --primary-dark:{{ tema.cor_primaria_escura }};
+  --font:'{{ tema.fonte }}',system-ui,sans-serif;
+  --ink:#12140f; --ink-soft:#4f5549; --bg:#f7f8f5; --card:#fff; --line:#e2e6de;
+  --sp-2:8px; --sp-3:12px; --sp-4:18px; --sp-5:20px; --sp-6:24px;
+  --sp-7:30px; --sp-8:32px; --sp-9:40px; --sp-13:100px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font)}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:1200px;margin:0 auto;padding:0 var(--sp-6)}
+.wa-btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;background:var(--primary);color:#fff;font-weight:700;font-size:15px;padding:12px var(--sp-7);border-radius:999px}
+.wa-btn svg,.wa-float svg{width:22px;height:22px;flex:none}
+.wa-btn:hover{background:var(--primary-dark)}
+
+nav{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:var(--sp-6) var(--sp-9);color:#fff}
+.brand{font-weight:800;font-size:20px;letter-spacing:-.01em;display:flex;align-items:center;gap:var(--sp-2)}
+.brand span{width:28px;height:28px;border-radius:8px;background:var(--primary);display:inline-block}
+.navlinks{display:flex;gap:var(--sp-7);font-size:14px;font-weight:600}
+.navlinks a{display:inline-flex;align-items:center;min-height:44px}
+
+.full{position:relative;min-height:640px;display:flex;align-items:flex-end;overflow:hidden;color:#fff;background:#1b1d18}
+.full>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.full::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.78) 0%,rgba(0,0,0,.35) 55%,rgba(0,0,0,.45) 100%);z-index:1}
+.full .content{position:relative;z-index:2;padding:var(--sp-13) var(--sp-9);max-width:780px}
+.full h1,.full h2{font-size:clamp(2.2rem,4vw + 1rem,4.2rem);font-weight:300;text-transform:uppercase;letter-spacing:-.01em;line-height:1.04;margin:0 0 var(--sp-5)}
+.full p{font-size:17px;line-height:1.55;max-width:52ch;margin:0 0 var(--sp-7)}
+.hero{min-height:100svh;max-height:900px}
+
+.section{padding:var(--sp-13) 0}
+.section-head{max-width:640px;margin:0 auto var(--sp-9);text-align:center}
+.section-head span{display:block;color:var(--primary-dark);font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:var(--sp-3)}
+.section-head h2{font-size:clamp(1.7rem,2vw + 1.2rem,2.6rem);font-weight:800;margin:0;letter-spacing:-.01em}
+
+.servicos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--sp-6)}
+.servico{background:var(--card);border:1px solid var(--line);border-radius:var(--sp-4);padding:var(--sp-9) var(--sp-7);position:relative;display:flex;flex-direction:column}
+.servico--destaque{border-color:var(--primary);box-shadow:0 8px 30px rgba(0,0,0,.08)}
+.selo{position:absolute;top:-13px;left:var(--sp-7);background:var(--primary);color:#fff;font-size:12px;font-weight:800;padding:4px var(--sp-4);border-radius:999px;text-transform:uppercase;letter-spacing:.04em}
+.servico h3{font-size:20px;font-weight:800;margin:0 0 var(--sp-3)}
+.servico p{color:var(--ink-soft);font-size:15px;line-height:1.55;margin:0 0 var(--sp-6);flex:1}
+.preco{font-size:30px;font-weight:900;color:var(--primary-dark);margin:0 0 var(--sp-5)}
+.preco small{font-size:14px;font-weight:600;color:var(--ink-soft)}
+.preco--consulta{font-size:18px}
+.servico .wa-btn{justify-content:center}
+
+.diferenciais.full{min-height:560px;align-items:stretch}
+.diferenciais .content{max-width:100%;width:100%;padding:0;display:flex;flex-direction:column;justify-content:flex-end}
+.dif-head{padding:var(--sp-9) var(--sp-9) var(--sp-6)}
+.dif-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.dif-card{padding:var(--sp-7) var(--sp-6);background:rgba(10,12,8,.72);border-top:1px solid rgba(255,255,255,.15)}
+.dif-card h3{font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin:0 0 var(--sp-3)}
+.dif-card p{font-size:15px;line-height:1.5;margin:0}
+
+.depoimentos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--sp-5)}
+.depoimento{background:var(--card);border:1px solid var(--line);border-radius:var(--sp-4);padding:var(--sp-6);margin:0}
+.depoimento blockquote{font-size:15px;line-height:1.6;margin:0 0 var(--sp-4)}
+.depoimento figcaption{font-size:14px;font-weight:700}
+.depoimento figcaption span{display:block;font-weight:400;color:var(--ink-soft)}
+
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:var(--sp-3);padding:var(--sp-5) var(--sp-6);margin-bottom:var(--sp-3)}
+.faq summary{font-weight:700;font-size:16px;cursor:pointer;list-style:none;min-height:24px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";float:right;font-weight:400;color:var(--ink-soft)}
+.faq details[open] summary::after{content:"–"}
+.faq p{margin:var(--sp-3) 0 0;color:var(--ink-soft);font-size:15px;line-height:1.6}
+
+.cta-final{text-align:center;background:var(--card);border-top:1px solid var(--line)}
+.cta-final h2{font-size:clamp(1.6rem,2vw + 1rem,2.4rem);margin:0 0 var(--sp-6)}
+
+footer{background:#12140f;color:#e8ebe4;padding:var(--sp-9) 0 calc(var(--sp-9) + 72px);font-size:15px;line-height:1.6}
+footer .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--sp-7)}
+footer h2{font-size:18px;margin:0 0 var(--sp-3)}
+footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline}
+footer ul{list-style:none;margin:0;padding:0}
+footer .credito{grid-column:1/-1;font-size:13px;color:#b9bfb2;border-top:1px solid #2c3027;padding-top:var(--sp-5)}
+
+.wa-float{text-decoration:none;position:fixed;right:18px;bottom:18px;z-index:50;display:flex;align-items:center;gap:10px;min-height:52px;background:var(--primary);color:#fff;font-weight:700;font-size:15px;padding:13px 18px 13px 14px;border-radius:999px;box-shadow:0 14px 34px rgba(0,0,0,.28)}
+
+@media(max-width:900px){
+  nav{padding:var(--sp-5)}
+  .navlinks{display:none}
+  .full .content{padding:var(--sp-9) var(--sp-6)}
+  .dif-head{padding:var(--sp-7) var(--sp-6) var(--sp-4)}
+}
+@media(max-width:600px){.wa-float span{display:none}.wa-float{padding:14px}}
+</style>
+</head>
+<body>
+<header class="full hero">
+  <img src="{{ hero.foto.url }}" alt="{{ hero.foto.alt }}" width="940" height="650" fetchpriority="high">
+  <nav aria-label="Principal">
+    <div class="brand"><span aria-hidden="true"></span>{{ marca.nome }}</div>
+    <div class="navlinks">
+      <a href="#sobre">Sobre</a>
+      <a href="#servicos">Serviços</a>
+      <a href="#diferenciais">Diferenciais</a>
+      {%- if depoimentos.size > 0 %}<a href="#depoimentos">Depoimentos</a>{% endif -%}
+      {%- if faq.size > 0 %}<a href="#duvidas">Dúvidas</a>{% endif %}
+    </div>
+  </nav>
+  <div class="content">
+    <h1>{{ hero.titulo }}</h1>
+    <p>{{ hero.subtitulo }}</p>
+    <a class="wa-btn" href="{{ wa }}" target="_blank" rel="noopener">{% include 'partials/whatsapp-icon' %}{{ hero.botao }}</a>
+  </div>
+</header>
+<main>
+<section class="full" id="sobre">
+  <img src="{{ sobre.foto.url }}" alt="{{ sobre.foto.alt }}" width="940" height="650" loading="lazy">
+  <div class="content">
+    <h2>{{ sobre.titulo }}</h2>
+    <p>{{ sobre.texto }}</p>
+  </div>
+</section>
+
+<section class="section" id="servicos">
+  <div class="wrap">
+    <div class="section-head"><span>Serviços</span><h2>O que fazemos</h2></div>
+    <div class="servicos">
+      {%- for s in servicos %}
+      <article class="servico{% if s.destaque %} servico--destaque{% endif %}">
+        {% if s.destaque %}<span class="selo">Mais procurado</span>{% endif %}
+        <h3>{{ s.nome }}</h3>
+        <p>{{ s.descricao }}</p>
+        {%- if s.preco == "sob consulta" %}
+        <div class="preco preco--consulta">Sob consulta</div>
+        {%- elsif s.preco %}
+        <div class="preco">{{ s.preco.valor_centavos | brl }}{% if s.preco.periodo %} <small>/{{ s.preco.periodo }}</small>{% endif %}</div>
+        {%- endif %}
+        {%- assign msg = "Olá! Quero saber sobre " | append: s.nome | append: "." | uri %}
+        <a class="wa-btn" href="https://wa.me/{{ contato.whatsapp }}?text={{ msg }}" target="_blank" rel="noopener">{% include 'partials/whatsapp-icon' %}Quero saber mais</a>
+      </article>
+      {%- endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="full diferenciais" id="diferenciais">
+  <img src="{{ diferenciais.foto.url }}" alt="{{ diferenciais.foto.alt }}" width="940" height="650" loading="lazy">
+  <div class="content">
+    <div class="dif-head"><h2>Por que {{ marca.nome }}</h2></div>
+    <div class="dif-grid">
+      {%- for d in diferenciais.itens %}
+      <div class="dif-card"><h3>{{ d.titulo }}</h3><p>{{ d.texto }}</p></div>
+      {%- endfor %}
+    </div>
+  </div>
+</section>
+
+{%- if depoimentos.size > 0 %}
+<section class="section" id="depoimentos">
+  <div class="wrap">
+    <div class="section-head"><span>Depoimentos</span><h2>Quem já vem aqui</h2></div>
+    <div class="depoimentos">
+      {%- for t in depoimentos %}
+      <figure class="depoimento"><blockquote>“{{ t.texto }}”</blockquote><figcaption>{{ t.nome }}{% if t.papel %}<span>{{ t.papel }}</span>{% endif %}</figcaption></figure>
+      {%- endfor %}
+    </div>
+  </div>
+</section>
+{%- endif %}
+
+{%- if faq.size > 0 %}
+<section class="section faq" id="duvidas">
+  <div class="wrap" style="max-width:760px">
+    <div class="section-head"><span>Dúvidas</span><h2>Perguntas frequentes</h2></div>
+    {%- for item in faq %}
+    <details><summary>{{ item.pergunta }}</summary><p>{{ item.resposta }}</p></details>
+    {%- endfor %}
+  </div>
+</section>
+{%- endif %}
+
+<section class="section cta-final">
+  <div class="wrap">
+    <h2>Fale com a gente</h2>
+    <a class="wa-btn" href="{{ wa }}" target="_blank" rel="noopener">{% include 'partials/whatsapp-icon' %}Chamar no WhatsApp</a>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <h2>{{ marca.nome }}</h2>
+      <p>{{ marca.cidade }}/{{ marca.uf }}</p>
+      {%- if contato.endereco %}
+      <a href="https://www.google.com/maps/search/?api=1&query={{ contato.endereco | append: ', ' | append: marca.cidade | append: ' ' | append: marca.uf | uri }}" target="_blank" rel="noopener">{{ contato.endereco }}</a>
+      {%- endif %}
+    </div>
+    <div>
+      <h2>Contato</h2>
+      <a href="{{ wa }}" target="_blank" rel="noopener">WhatsApp {{ contato.telefone_exibicao }}</a><br>
+      {%- if contato.instagram %}
+      <a href="https://www.instagram.com/{{ contato.instagram }}/" target="_blank" rel="noopener">Instagram @{{ contato.instagram }}</a>
+      {%- endif %}
+    </div>
+    {%- if contato.horario.size > 0 %}
+    <div>
+      <h2>Horário</h2>
+      <ul>{% for h in contato.horario %}<li>{{ h.dias }}: {{ h.horas }}</li>{% endfor %}</ul>
+    </div>
+    {%- endif %}
+    <p class="credito">Fotos: {{ build.creditos_fotos }}. Site feito pela Genesis.</p>
+  </div>
+  <!-- Dentro do footer: fora de um landmark o axe acusa "region". -->
+  <a class="wa-float" href="{{ wa }}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">{% include 'partials/whatsapp-icon' %}<span>WhatsApp</span></a>
+</footer>
+
+</body>
+</html>

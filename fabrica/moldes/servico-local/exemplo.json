@@ -1,0 +1,79 @@
+{
+  "versao": 1,
+  "slug": "arena-exemplo",
+  "molde": "servico-local",
+  "status": "rascunho",
+  "marca": {
+    "nome": "Arena Exemplo",
+    "descricao": "Musculação e treino funcional com acompanhamento de perto, turmas pequenas e avaliação inicial gratuita em Joinville.",
+    "cidade": "Joinville",
+    "uf": "SC"
+  },
+  "contato": {
+    "whatsapp": "5547999990000",
+    "mensagem_whatsapp": "Olá! Vi o site e quero agendar uma aula experimental.",
+    "telefone_exibicao": "(47) 99999-0000",
+    "endereco": "Rua Exemplo, 100 - Centro",
+    "instagram": "arena.exemplo",
+    "horario": [
+      { "dias": "Segunda a sexta", "horas": "6h às 22h" },
+      { "dias": "Sábado", "horas": "8h às 14h" }
+    ]
+  },
+  "tema": { "cor_primaria": "#2f5d50", "cor_primaria_escura": "#1f3f36", "fonte": "Manrope" },
+  "hero": {
+    "titulo": "Treino sério, sem pressa",
+    "subtitulo": "Musculação e funcional com professor por perto em cada série, turmas de no máximo 8 alunos e plano montado para você.",
+    "foto": {
+      "url": "https://images.pexels.com/photos/4720794/pexels-photo-4720794.jpeg?auto=compress&cs=tinysrgb&h=650&w=940",
+      "alt": "Homem de costas levantando uma barra com anilhas em um galpão de treino",
+      "credito": "Pexels"
+    },
+    "botao": "Agendar aula experimental"
+  },
+  "sobre": {
+    "titulo": "Uma academia pequena de propósito",
+    "texto": "Preferimos conhecer cada aluno pelo nome. Por isso limitamos as turmas, acompanhamos a evolução a cada mês e ajustamos o treino quando a rotina muda. Você nunca treina sozinho nem fica esperando aparelho.",
+    "foto": {
+      "url": "https://images.pexels.com/photos/19025671/pexels-photo-19025671.jpeg?auto=compress&cs=tinysrgb&h=650&w=940",
+      "alt": "Fileira de racks de agachamento com barras e anilhas azuis",
+      "credito": "Pexels"
+    }
+  },
+  "servicos": [
+    {
+      "nome": "Musculação acompanhada",
+      "descricao": "Treino individualizado com professor na sala o tempo todo e reavaliação mensal.",
+      "preco": { "valor_centavos": 18900, "periodo": "mês" },
+      "destaque": true
+    },
+    {
+      "nome": "Funcional em turma",
+      "descricao": "Aulas de 50 minutos para até 8 pessoas, focadas em força, mobilidade e condicionamento.",
+      "preco": { "valor_centavos": 14900, "periodo": "mês" }
+    },
+    {
+      "nome": "Personal trainer",
+      "descricao": "Sessões individuais no horário que você escolher, com plano de treino e de evolução.",
+      "preco": "sob consulta"
+    }
+  ],
+  "diferenciais": {
+    "foto": {
+      "url": "https://images.pexels.com/photos/39142251/pexels-photo-39142251.jpeg?auto=compress&cs=tinysrgb&h=650&w=940",
+      "alt": "Teto curvo iluminado por luzes lineares em ambiente escuro",
+      "credito": "Pexels"
+    },
+    "itens": [
+      { "titulo": "Turmas pequenas", "texto": "No máximo 8 alunos por horário, para o professor corrigir cada movimento." },
+      { "titulo": "Avaliação gratuita", "texto": "Na primeira visita medimos força, mobilidade e objetivos antes de montar o treino." },
+      { "titulo": "Horário estendido", "texto": "Aberto das 6h às 22h nos dias úteis, para caber antes ou depois do trabalho." }
+    ]
+  },
+  "depoimentos": [],
+  "faq": [
+    { "pergunta": "Preciso ter experiência para começar?", "resposta": "Não. A avaliação inicial define o ponto de partida e o professor acompanha cada exercício até você ganhar segurança." },
+    { "pergunta": "A aula experimental é paga?", "resposta": "Não. A primeira aula e a avaliação são gratuitas; é só chamar no WhatsApp e escolher o horário." }
+  ],
+  "confirmar": []
+}
