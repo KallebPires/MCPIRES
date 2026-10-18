@@ -79,6 +79,17 @@ class Config:
     github_repo_padrao: str = ""
     # fábrica de sites (pasta fabrica/ deste repositório, para a ferramenta "fabrica")
     fabrica_pasta: Path | None = None
+    # cloudflare
+    cloudflare_api: str = "https://api.cloudflare.com/client/v4"
+    cloudflare_segredo: str = "CLOUDFLARE_API_TOKEN"
+    cloudflare_conta: str = ""
+    # google (search console): JSON da conta de serviço guardado no cofre
+    google_segredo: str = "GOOGLE_SERVICE_ACCOUNT_JSON"
+    # meta (instagram/facebook graph api)
+    meta_api: str = "https://graph.facebook.com"
+    meta_versao: str = "v23.0"
+    meta_segredo: str = "META_ACCESS_TOKEN"
+    meta_ig_usuario: str = ""
 
     @property
     def hosts_permitidos(self) -> list[str]:
@@ -111,6 +122,9 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
     mem = bruto.get("memoria", {})
     gh = bruto.get("github", {})
     fab = bruto.get("fabrica", {})
+    cf = bruto.get("cloudflare", {})
+    goo = bruto.get("google", {})
+    me = bruto.get("meta", {})
 
     return Config(
         home=home,
@@ -137,4 +151,12 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
         github_segredo=str(gh.get("segredo", "GITHUB_TOKEN")),
         github_repo_padrao=str(gh.get("repo_padrao", "")),
         fabrica_pasta=_caminho(fab["pasta"], home) if fab.get("pasta") else None,
+        cloudflare_api=str(cf.get("api", "https://api.cloudflare.com/client/v4")).rstrip("/"),
+        cloudflare_segredo=str(cf.get("segredo", "CLOUDFLARE_API_TOKEN")),
+        cloudflare_conta=str(cf.get("conta", "")),
+        google_segredo=str(goo.get("segredo", "GOOGLE_SERVICE_ACCOUNT_JSON")),
+        meta_api=str(me.get("api", "https://graph.facebook.com")).rstrip("/"),
+        meta_versao=str(me.get("versao", "v23.0")),
+        meta_segredo=str(me.get("segredo", "META_ACCESS_TOKEN")),
+        meta_ig_usuario=str(me.get("ig_usuario", "")),
     )

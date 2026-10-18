@@ -58,10 +58,17 @@ jobs:
           slug=$(node -e 'console.log(require(process.argv[1]).slug)' "$RUNNER_TEMP/briefing.json")
           echo "slug=$slug" >> "$GITHUB_OUTPUT"
           # Campos vão no prompt: o agente não precisa ler arquivo fora do repositório.
-          { echo "campos<<FIM_CAMPOS"; node -e 'console.log(JSON.stringify(require(process.argv[1]).campos, null, 2))' "$RUNNER_TEMP/briefing.json"; echo "FIM_CAMPOS"; } >> "$GITHUB_OUTPUT"
+          d="FIM_$(openssl rand -hex 16)"
+          { echo "campos<<$d"; node -e 'console.log(JSON.stringify(require(process.argv[1]).campos, null, 2))' "$RUNNER_TEMP/briefing.json"; echo "$d"; } >> "$GITHUB_OUTPUT"
           # Idempotente: issue aberta já com etiqueta dispara "opened" e "labeled".
-          if gh api "repos/$GITHUB_REPOSITORY/branches/site/$slug" --silent 2>/dev/null; then
+          # Se a branch é de OUTRO pedido (mesmo nome de negócio), avisa em vez de
+          # pular calado: o pedido ficaria parado sem ninguém saber por quê.
+          if msg=$(gh api "repos/$GITHUB_REPOSITORY/branches/site/$slug" --jq .commit.commit.message 2>/dev/null); then
             echo "branch site/$slug já existe; nada a fazer"; echo "pular=1" >> "$GITHUB_OUTPUT"
+            case "$msg" in
+              *"(#$ISSUE)"*) ;;
+              *) gh issue comment "$ISSUE" --body "Já existe um site com o identificador \`$slug\` (branch \`site/$slug\`). Não gerei nada. O identificador sai do nome do negócio: se é outro negócio, edite o nome na issue (ex.: acrescente o bairro), tire e ponha de novo a etiqueta \`pedido-site\`; se é o mesmo, continue no PR já aberto." ;;
+            esac
           fi
 
       - name: Criar o cliente a partir do molde
