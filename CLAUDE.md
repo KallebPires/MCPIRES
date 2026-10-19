@@ -17,5 +17,5 @@ Três peças, um repositório:
 5. **"Enviado" não é "entregue".** Confira o estado depois (URL abre, hash bate, teste passa).
 6. **Segredo nunca na tela nem no repositório.** Variável de ambiente ou secret do GitHub; para provar que existe, imprima o tamanho.
 7. **Teste com nome do defeito** que ele impede; **comentário explica o porquê**.
-8. **Nunca mergeie sozinho e nunca faça push na `main`.** Trabalhe numa branch e abra PR.
+8. **Nunca faça push na `main`.** Trabalhe numa branch e abra PR. O agente mergeia o PR **só com CI verde no último commit** (Kalleb, 2026-10-19: "pode mergear sempre, se for no MCPIRES"). Pilha de PRs: merge commit na ordem da pilha, nunca squash.
 9. Decisão tomada fora da especificação vai para `fabrica/DECISOES.md` (data, decisão, motivo).
