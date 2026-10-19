@@ -29,3 +29,11 @@ Formato: data · decisão · motivo. Mudar qualquer uma é editar aqui no mesmo 
 | 2026-10-18 | Monitor a cada 3 h, não 30 min | Em repositório privado o grátis é 2.000 min/mês: 30 min gastaria ~1.440, 3 h gasta ~240 |
 | 2026-10-18 | Monitor confere só disponibilidade (`--so-disponibilidade`), sem exigir o hash do último build | Deploy atrasado não é queda; abrir "fora do ar" por isso seria alarme falso |
 | 2026-10-18 | Título do PR de ajuste = título da issue | É o texto que aparece em "Ajustes do mês" no relatório do cliente |
+
+## 2026-10-19 — Worker de pedidos (T15)
+
+- **A issue sai no formato do template `pedido-site`, com a etiqueta `pedido-site`.** O SPEC pedia um bloco ```json e a etiqueta `pedido`. Mudou porque a esteira que existe lê o formato do template (`lerBriefing`). Um formato só elimina uma segunda leitura que divergiria. O teste `corpo da issue do formulário é lido igual pela esteira pedido-site` garante isso.
+- **A página fica em `worker-pedidos/src/pagina.mjs`, não em `public/pedir.html`.** A chave pública do Turnstile entra no HTML, e o mesmo código precisa rodar no Worker e no teste em Node.
+- **Sem `TURNSTILE_SECRET` ou `GITHUB_TOKEN`, o Worker responde 503.** Aceitar pedido sem anti-spam gastaria o agente com robô.
+- **"#" no começo de linha é removido de todo texto livre.** Um valor com `### WhatsApp` criaria um campo novo na issue e trocaria o número do cliente.
+- **Número começando com `+` que não é `+55` é recusado.** `+1 415 555 0100` tem 11 dígitos e passaria como DDD 14.

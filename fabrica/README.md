@@ -37,3 +37,17 @@ node bin/fabrica.mjs publicar meu-cliente  # põe no ar e confere (precisa CLOUD
 ```
 
 Códigos de saída: `0` ok, `1` dado do cliente, `2` uso, `3` ambiente, `4` externo.
+
+## Formulário público de pedido (`worker-pedidos/`)
+
+O cliente preenche `GET /`; o Worker valida, confere o Turnstile e abre a issue `pedido-site`, que a esteira já transforma em PR. Custo: plano grátis da Cloudflare (Workers + Turnstile).
+
+Ligar (uma vez):
+
+1. Cloudflare → Turnstile → criar widget para o host do Worker. Troque `TURNSTILE_SITE_KEY` em `worker-pedidos/wrangler.jsonc` pela chave pública.
+2. GitHub → fine-grained PAT só neste repositório, permissão **Issues: Read and write**.
+3. `npx wrangler secret put TURNSTILE_SECRET -c worker-pedidos/wrangler.jsonc` e `... secret put GITHUB_TOKEN ...`.
+4. `npm run pedidos:publicar`. Inversa: `npm run pedidos:despublicar`.
+
+Testar local: crie `worker-pedidos/.dev.vars` (ignorado pelo git) com `TURNSTILE_SECRET=1x0000000000000000000000000000000AA` (chave de teste da Cloudflare, sempre passa) e `GITHUB_TOKEN=...`, e rode `npm run pedidos:dev`.
+

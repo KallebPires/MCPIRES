@@ -10,3 +10,4 @@ config.toml
 tokens.json
 cofre/
 *.bundle
+.dev.vars
