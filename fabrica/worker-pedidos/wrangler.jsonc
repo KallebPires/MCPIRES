@@ -1,0 +1,15 @@
+// Worker do formulário de pedido. Publicar: npm run pedidos:publicar (inversa:
+// npm run pedidos:despublicar). Segredos, uma vez, fora do repositório:
+//   npx wrangler secret put GITHUB_TOKEN      (fine-grained PAT, só Issues: write no MCPIRES)
+//   npx wrangler secret put TURNSTILE_SECRET
+{
+  "name": "fabrica-pedidos",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "vars": {
+    "REPOSITORIO": "KallebPires/MCPIRES",
+    // chave pública do Turnstile; esta é a de teste da Cloudflare (sempre passa)
+    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA"
+  }
+}

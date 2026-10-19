@@ -12,7 +12,10 @@
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
-    "fabrica": "node bin/fabrica.mjs"
+    "fabrica": "node bin/fabrica.mjs",
+    "pedidos:dev": "wrangler dev -c worker-pedidos/wrangler.jsonc",
+    "pedidos:publicar": "wrangler deploy -c worker-pedidos/wrangler.jsonc",
+    "pedidos:despublicar": "wrangler delete -c worker-pedidos/wrangler.jsonc --force"
   },
   "dependencies": {
     "liquidjs": "^10.30.0",
