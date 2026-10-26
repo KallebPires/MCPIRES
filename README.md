@@ -22,7 +22,7 @@ por HTTPS (streamable HTTP) para usar como *custom connector* no claude.ai e no 
 | `cloudflare_dns_listar` / `cloudflare_dns_salvar` / `cloudflare_dns_apagar` | DNS; salvar e apagar só com `confirmar=True` (apagar devolve o registro para recriar) |
 | `cloudflare_publicar` / `cloudflare_despublicar` | site estático (pasta com `index.html`, até 2 MB) ou Worker `.js` num subdomínio, via Worker + domínio próprio do Worker |
 | `cloudflare_cache_limpar` | por URL ou tudo, com `confirmar=True` |
-| `cloudflare_erros` / `cloudflare_uso` | erros por Worker e 5xx por rota; invocações do dia contra as 100 mil grátis |
+| `cloudflare_erros` / `cloudflare_uso` | erros por Worker e 5xx por rota; uso contra o plano real da conta (grátis: 100 mil/dia; Workers Paid: 10 mi/mês e projeção de excedente) |
 | `cloudflare_rest` | REST genérico: GET livre, escrita com `confirmar=True`, rotas de cobrança bloqueadas |
 | `terraform_plan` / `terraform_apply` | plan sempre; apply só do plano salvo (< 1 h) e com `confirmar=True`; `destruir=True` é a inversa |
 | `sc_sites` / `sc_estado` / `sc_inspecionar` | Search Console: propriedades, cliques/impressões/posição, páginas top, sitemaps, inspeção de URL |
@@ -43,7 +43,8 @@ por HTTPS (streamable HTTP) para usar como *custom connector* no claude.ai e no 
 
 ### Custo zero (travas no código)
 
-- Cloudflare: só plano grátis. `cloudflare_rest` recusa escrita em assinaturas, billing, registro de
+- Cloudflare: o túnel e o DNS são grátis em qualquer plano; `cloudflare_uso` lê o plano real da
+  conta e mostra o custo (na conta paga, excedente é cobrado). `cloudflare_rest` recusa escrita em assinaturas, billing, registro de
   domínio, balanceador, Argo, R2, Stream etc., mesmo com `confirmar=True`. `cloudflare_uso` acusa
   zona fora do plano grátis. Sites viram um Worker único (sem R2, sem wrangler).
 - Terraform: o apply lê o plano em JSON e recusa criar/alterar recurso fora da lista grátis
@@ -120,7 +121,9 @@ mudar de novo, ajuste `[lastro] alvo_pct` e `limite_pct`.
    Em *Oracle Cloud Agent*, deixe **Compute Instance Monitoring** ligado (é por ele que a
    Oracle enxerga a memória). Não precisa abrir porta nenhuma além do SSH.
    Se der *Out of host capacity*, tente outro *availability domain* ou outro horário.
-3. **Túnel**: no painel da Cloudflare, Zero Trust → Networks → Tunnels → Create tunnel
+3. **Túnel**: se a zona tiver uma regra de redirecionamento que pega "todas as requisições",
+   restrinja aos hosts que ela deve redirecionar antes de criar o subdomínio, senão o caminho
+   com o token é redirecionado junto. Depois, no painel da Cloudflare, Zero Trust → Networks → Tunnels → Create tunnel
    (cloudflared). Copie o **token** do comando de instalação. Em *Public Hostname*, aponte
    `mcp.seudominio.com` para `http://localhost:8765`.
 4. **Código e instalação** (na VM, por SSH):
@@ -138,7 +141,7 @@ mudar de novo, ajuste `[lastro] alvo_pct` e `limite_pct`.
    ```
    O token da Cloudflare (My Profile → API Tokens → Create Token → Custom) precisa de:
    Zone:Read, DNS:Edit, Zone Analytics:Read, Cache Purge:Purge, Account Analytics:Read,
-   Workers Scripts:Edit, Workers Routes:Edit, Pages:Read. Para o Terraform: `sudo apt install terraform`
+   Workers Scripts:Edit, Workers Routes:Edit, Pages:Read, Billing:Read. Para o Terraform: `sudo apt install terraform`
    (repositório da HashiCorp) ou o binário oficial.
    Ajuste `~/.mcpires/config.toml` (`[areas.repos]`, `[github] repo_padrao`, `[cloudflare] conta`,
    `[terraform.projetos]`,

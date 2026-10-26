@@ -11,9 +11,16 @@ valor sem mostrar na tela. Nunca cole token em chat, e-mail ou arquivo do reposi
 
 ## Bloco 1 — Servidor no ar (≈ 1 h)
 
-### 1.1 Domínio na Cloudflare
-- [ ] Ter um domínio na Cloudflare (pode ser um que você já tem). Vamos usar um subdomínio,
-      ex.: `mcp.seudominio.com`.
+### 1.1 Domínio: `mcp.genesisinnovation.com.br`
+O `genesisinnovation.com.br` é seu (Registro.br) e já está na Cloudflare, sem nenhum
+subdomínio em uso. Hoje ele redireciona tudo para o `.io`.
+- [ ] **Antes de criar o túnel**, restringir a regra de redirecionamento da zona
+      (Rules → Redirect Rules → "genesisinnovation.com.br -> .io") de "todas as requisições"
+      para só estes hosts:
+      `(http.host in {"genesisinnovation.com.br" "www.genesisinnovation.com.br"})`.
+      Sem isso, `mcp.genesisinnovation.com.br/mcp/<token>/` seria redirecionado para o `.io`
+      **levando o token no caminho**. O redirecionamento de hoje continua igual.
+- **Teste:** `curl -sI https://genesisinnovation.com.br` ainda dá `301` para o `.io`.
 
 ### 1.2 Conta Oracle Cloud (Always Free)
 - [ ] Criar conta em cloud.oracle.com. Ela pede cartão só para verificar; **não** converta
@@ -32,16 +39,16 @@ valor sem mostrar na tela. Nunca cole token em chat, e-mail ou arquivo do reposi
 ### 1.3 Cloudflare Tunnel
 - [ ] Painel da Cloudflare → Zero Trust → Networks → Tunnels → **Create a tunnel** (cloudflared).
 - [ ] Copiar o **token** que aparece no comando de instalação (a parte longa depois de `install`).
-- [ ] Em **Public Hostname**: `mcp.seudominio.com` → serviço `http://localhost:8765`.
+- [ ] Em **Public Hostname**: `mcp.genesisinnovation.com.br` → serviço `http://localhost:8765`.
 
 ### 1.4 Instalar o mcpires na VM
 ```bash
 git clone -b claude/mcp-server-python-qv5mv7 https://github.com/kallebpires/mcpires.git ~/mcpires
 cd ~/mcpires      # (depois que esse branch for para a main, clone sem o -b)
-sudo ./deploy/instalar.sh --usuario "$USER" --dominio mcp.seudominio.com --lastro --terraform
+sudo ./deploy/instalar.sh --usuario "$USER" --dominio mcp.genesisinnovation.com.br --lastro --terraform
 # cola o token do túnel quando pedir
 ```
-- **Teste:** `curl https://mcp.seudominio.com/healthz` → `{"status": "ok", ...}`
+- **Teste:** `curl https://mcp.genesisinnovation.com.br/healthz` → `{"status": "ok", ...}`
 
 ### 1.5 Conectar no claude.ai e no Claude Code
 ```bash
@@ -49,9 +56,9 @@ mcpires token criar claude-ai      # anote: aparece uma vez só
 mcpires token criar notebook
 ```
 - [ ] claude.ai → Settings → Connectors → **Add custom connector** →
-      URL `https://mcp.seudominio.com/mcp/<token-claude-ai>/`
+      URL `https://mcp.genesisinnovation.com.br/mcp/<token-claude-ai>/`
 - [ ] No seu computador:
-      `claude mcp add --transport http mcpires https://mcp.seudominio.com/mcp --header "Authorization: Bearer <token-notebook>"`
+      `claude mcp add --transport http mcpires https://mcp.genesisinnovation.com.br/mcp --header "Authorization: Bearer <token-notebook>"`
 - **Teste:** no claude.ai, peça "rode a ferramenta saude". Depois de ~1 dia, peça
   "rode ociosidade" → `status: ok`.
 
@@ -76,13 +83,16 @@ mcpires token criar notebook
 ### 2.2 Cloudflare API
 - [ ] Cloudflare → My Profile → API Tokens → **Create Token** → Custom token, com:
   - Zone: Zone Read, DNS Edit, Analytics Read, Cache Purge;
-  - Account: Account Analytics Read, Workers Scripts Edit, Cloudflare Pages Read;
+  - Account: Account Analytics Read, Workers Scripts Edit, Cloudflare Pages Read, Billing Read
+    (para o `cloudflare_uso` ler o plano real da conta);
   - Zone: Workers Routes Edit;
   - Zone Resources: as zonas que o MCP pode mexer.
 - [ ] `mcpires segredo gravar CLOUDFLARE_API_TOKEN`
 - [ ] Copiar o **Account ID** (barra lateral do painel) para `[cloudflare] conta = "..."`.
 - [ ] `sudo systemctl restart mcpires`
-- **Teste:** "rode cloudflare_inventario" e "rode cloudflare_uso" (`custo: R$ 0`).
+- **Teste:** "rode cloudflare_inventario" e "rode cloudflare_uso". A conta da Genesis está no
+  **Workers Paid** (US$ 5/mês, já existente): o uso mostra o mês contra os 10 milhões incluídos
+  e a projeção de excedente. Ligar o mcpires não muda esse custo.
 
 ### 2.3 Repositórios locais (áreas de trabalho)
 - [ ] Clonar na VM os repositórios em que vai trabalhar e listar em `[areas.repos]`,
