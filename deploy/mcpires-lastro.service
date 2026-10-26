@@ -1,0 +1,20 @@
+# Mantém a máquina acima da linha de ociosidade da Oracle Always Free.
+# Instalado por deploy/instalar.sh --lastro (__USUARIO__ e __HOME__ são trocados lá).
+[Unit]
+Description=mcpires lastro - memória mínima para a Oracle não recolher a VM
+After=network-online.target
+
+[Service]
+Type=simple
+User=__USUARIO__
+Environment=MCPIRES_HOME=__HOME__/.mcpires
+ExecStart=/opt/mcpires/.venv/bin/mcpires lastro
+# SEMPRE de pé: volta mesmo se sair "com sucesso"
+Restart=always
+RestartSec=10
+# prioridade mínima e primeiro da fila do OOM killer: nunca atrapalha o resto
+Nice=19
+OOMScoreAdjust=1000
+
+[Install]
+WantedBy=multi-user.target

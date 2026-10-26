@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Desfaz o instalar.sh: para o serviço, tira o bloco do Caddy e apaga /opt/mcpires.
+# Desfaz o instalar.sh: para os serviços (mcpires, lastro, túnel), tira o bloco
+# do Caddy e apaga /opt/mcpires.
 # Os dados (~/.mcpires: cofre, tokens, auditoria, backups) ficam, a não ser
 # que você passe --apagar-dados --usuario EU.
 #
@@ -12,18 +13,27 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --apagar-dados) APAGAR_DADOS=1; shift ;;
     --usuario) USUARIO="$2"; shift 2 ;;
-    -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
     *) echo "opção desconhecida: $1" >&2; exit 2 ;;
   esac
 done
 [[ $EUID -eq 0 ]] || { echo "rode com sudo" >&2; exit 1; }
 
-echo "==> serviço"
-if systemctl list-unit-files mcpires.service >/dev/null 2>&1; then
-  systemctl disable --now mcpires 2>/dev/null || true
-fi
-rm -f /etc/systemd/system/mcpires.service
+echo "==> serviços"
+for unit in mcpires mcpires-lastro; do
+  systemctl disable --now "$unit" 2>/dev/null || true
+  rm -f "/etc/systemd/system/$unit.service"
+done
 systemctl daemon-reload
+
+echo "==> Cloudflare Tunnel"
+# só mexe no cloudflared se foi o instalar.sh que o instalou
+if [[ -f /etc/mcpires-instalou-cloudflared ]]; then
+  cloudflared service uninstall >/dev/null 2>&1 || true
+  apt-get remove -y -qq cloudflared >/dev/null 2>&1 || true
+  rm -f /etc/apt/sources.list.d/cloudflared.list /usr/share/keyrings/cloudflare-main.gpg
+  rm -f /etc/mcpires-instalou-cloudflared
+fi
 
 echo "==> Caddy"
 rm -f /etc/caddy/sites/mcpires.caddy
