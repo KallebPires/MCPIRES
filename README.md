@@ -25,6 +25,21 @@ por HTTPS (streamable HTTP) para usar como *custom connector* no claude.ai e no 
 | `cloudflare_erros` / `cloudflare_uso` | erros por Worker e 5xx por rota; invocações do dia contra as 100 mil grátis |
 | `cloudflare_rest` | REST genérico: GET livre, escrita com `confirmar=True`, rotas de cobrança bloqueadas |
 | `terraform_plan` / `terraform_apply` | plan sempre; apply só do plano salvo (< 1 h) e com `confirmar=True`; `destruir=True` é a inversa |
+| `sc_sites` / `sc_estado` / `sc_inspecionar` | Search Console: propriedades, cliques/impressões/posição, páginas top, sitemaps, inspeção de URL |
+| `sc_sitemap_enviar` / `sc_sitemap_remover` | sitemaps, com `confirmar=True` |
+| `sc_verificar_dominio` / `sc_remover_site` | verifica domínio novo (cria o TXT na Cloudflare) e adiciona a propriedade |
+| `meta_posts` / `meta_publicar` / `meta_apagar` | posts do Facebook e Instagram; publicar e apagar com `confirmar=True` |
+| `meta_reel` | Reel no Instagram a partir de vídeo em URL (espera processar; retoma pelo `container`) |
+| `meta_insights` / `meta_catalogo` / `meta_catalogo_atualizar` | métricas diárias; catálogo com atualização em lote que devolve o "antes" |
+| `navegador_abrir` / `navegador_screenshot` | Chromium headless: texto da página (ou de um seletor) e PNG da página inteira |
+| `navegador_login` / `navegador_sessoes` / `navegador_sair` | login por formulário com credencial do cofre; sessão reaproveitável (cookies 0600) |
+| `tel_buscar` / `tel_numeros` / `tel_regulatorio` | Twilio: números disponíveis com preço, números da conta, exigências do país |
+| `tel_comprar` / `tel_configurar` / `tel_soltar` | comprar fica **travado** (custa); configurar webhooks e soltar com `confirmar=True` |
+| `loja_info` / `loja_produtos` / `loja_pedidos` | Nuvemshop e Shopify no mesmo formato |
+| `loja_aplicar` / `loja_desfazer` / `loja_snapshots` | mudança em lote com snapshot antes; desfazer volta exatamente os valores antigos |
+| `eventos_buscar` / `evento_detalhes` | Ticketmaster: eventos, faixas de preço e link de ingressos |
+| `quadro_criar` / `quadro_mover` / `quadro_editar` / `quadro_listar` / `quadro_apagar` | quadro de tarefas local (SQLite) com histórico de movimentos |
+| `ollama_modelos` / `ollama_disparar` / `ollama_status` / `ollama_tarefas` / `ollama_cancelar` | tarefas em segundo plano num Ollama seu |
 
 ### Custo zero (travas no código)
 
@@ -35,6 +50,10 @@ por HTTPS (streamable HTTP) para usar como *custom connector* no claude.ai e no 
   (`cloudflare_`, `random_`, `null_`, `local_`, `time_`, `terraform_data`, `tls_`) ou de tipo
   sabidamente pago (balanceador, Argo, registro de domínio, R2, assinatura de plano...). Apagar
   sempre pode. State local, sem backend pago.
+- Telefonia: buscar, listar, configurar e soltar não custam; `tel_comprar` é recusado até
+  `telefonia.permitir_gasto = true` **e** o preço mensal caber em `teto_mensal_usd`.
+- Search Console, Meta, Ticketmaster: APIs grátis (nada de anúncio). Navegador, quadro e Ollama
+  rodam na sua máquina.
 
 ## Regras de segurança (como estão implementadas)
 
@@ -78,6 +97,8 @@ variáveis de ambiente. Qualquer chave pode ser sobreposta com `MCPIRES__SECAO__
 `MCPIRES__MAQUINA__SERVICOS='["caddy","mcpires"]'`. `MCPIRES_HOME` muda a pasta de estado e
 `MCPIRES_CONFIG` aponta outro arquivo. Nenhum domínio, projeto ou conta está no código.
 
+> **O que você precisa fazer (contas, tokens, ids):** [`docs/CHECKLIST.md`](docs/CHECKLIST.md).
+
 ## Subir do zero a custo R$ 0 (Oracle Always Free + Cloudflare Tunnel)
 
 Custo: **R$ 0/mês**. A máquina é a A1 grátis da Oracle (ARM, 4 núcleos, 24 GB), o HTTPS vem
@@ -105,7 +126,7 @@ mudar de novo, ajuste `[lastro] alvo_pct` e `limite_pct`.
 4. **Código e instalação** (na VM, por SSH):
    ```bash
    git clone https://github.com/<voce>/<este-repo>.git ~/mcpires && cd ~/mcpires
-   sudo ./deploy/instalar.sh --usuario "$USER" --dominio mcp.seudominio.com --lastro
+   sudo ./deploy/instalar.sh --usuario "$USER" --dominio mcp.seudominio.com --lastro --terraform
    # cola o token do túnel quando pedir (não aparece na tela)
    ```
 5. **Token e segredos** (como você, não root):
@@ -172,7 +193,9 @@ mcpires/
   servidor.py    MCPServer + middleware de auditoria + app final
   lastro.py      memória mínima + amostras para a Oracle Always Free
   cli.py         mcpires servir|lastro|ligar|desligar|estado|token|segredo
-  ferramentas/   maquina, ociosidade, areas, memoria, github, cloudflare, terraform
+  google.py      token Google (JWT RS256) a partir da conta de serviço do cofre
+  ferramentas/   maquina, ociosidade, areas, memoria, github, cloudflare, terraform,
+                 searchconsole, meta, navegador, telefonia, loja, eventos, quadro, ollama
 deploy/          mcpires.service, mcpires-lastro.service, mcpires.caddy, instalar.sh, desinstalar.sh
 tests/           pytest (HTTP externo simulado com MockTransport)
 ```
