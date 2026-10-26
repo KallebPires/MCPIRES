@@ -55,3 +55,34 @@ def montar(cfg, cofre):
         rec = Recursos(cfg=c, cofre=cofre, http=http)
         return criar_mcp(rec, Auditoria(c.auditoria, mascarar=cofre.mascarar))
     return _montar
+
+
+class HttpFalso:
+    """API HTTP de mentira: rotas (método, caminho) -> (status, corpo) ou função(req)."""
+
+    def __init__(self, token: str):
+        import httpx2
+        self.httpx2 = httpx2
+        self.token = token
+        self.pedidos = []
+        self.rotas = {}
+
+    def rota(self, metodo, caminho, corpo, status=200):
+        self.rotas[(metodo, caminho)] = (status, corpo)
+
+    def __call__(self, req):
+        self.pedidos.append(req)
+        assert req.headers["authorization"] == f"Bearer {self.token}"
+        chave = (req.method, req.url.path)
+        if chave not in self.rotas:
+            return self.httpx2.Response(404, json={"success": False, "errors": [{"code": 7003, "message": "rota"}]})
+        status, corpo = self.rotas[chave]
+        if callable(corpo):
+            corpo = corpo(req)
+        return self.httpx2.Response(status, json=corpo)
+
+    def fabrica(self, **kw):
+        return self.httpx2.AsyncClient(transport=self.httpx2.MockTransport(self), **kw)
+
+    def metodos(self):
+        return [(p.method, p.url.path) for p in self.pedidos]
