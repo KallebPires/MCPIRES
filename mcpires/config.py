@@ -73,6 +73,12 @@ class Config:
     repos: dict[str, Path] = field(default_factory=dict)
     # memória
     memoria_pasta: Path = Path()
+    # lastro (Oracle Always Free)
+    amostras: Path = Path()
+    lastro_alvo_pct: float = 25.0
+    lastro_intervalo_s: float = 30.0
+    lastro_amostra_s: float = 300.0
+    lastro_limite_pct: float = 20.0
     # github
     github_api: str = "https://api.github.com"
     github_segredo: str = "GITHUB_TOKEN"
@@ -108,6 +114,7 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
     are = bruto.get("areas", {})
     mem = bruto.get("memoria", {})
     gh = bruto.get("github", {})
+    la = bruto.get("lastro", {})
 
     return Config(
         home=home,
@@ -130,6 +137,11 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
         backups=_caminho(are.get("backups", "backups"), home),
         repos={nome: _caminho(p, home) for nome, p in are.get("repos", {}).items()},
         memoria_pasta=_caminho(mem.get("pasta", "~/.claude/projects"), home),
+        amostras=_caminho(la.get("amostras", "amostras.jsonl"), home),
+        lastro_alvo_pct=float(la.get("alvo_pct", 25)),
+        lastro_intervalo_s=float(la.get("intervalo_s", 30)),
+        lastro_amostra_s=float(la.get("amostra_s", 300)),
+        lastro_limite_pct=float(la.get("limite_pct", 20)),
         github_api=str(gh.get("api", "https://api.github.com")).rstrip("/"),
         github_segredo=str(gh.get("segredo", "GITHUB_TOKEN")),
         github_repo_padrao=str(gh.get("repo_padrao", "")),

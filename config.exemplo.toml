@@ -37,3 +37,10 @@ pasta = "~/.claude/projects"
 [github]
 segredo = "GITHUB_TOKEN"  # nome no cofre (token fine-grained)
 repo_padrao = ""          # ex.: "dono/repo"
+
+[lastro]                  # só na Oracle Always Free (serviço mcpires-lastro)
+alvo_pct = 25             # uso de memória que o lastro garante (linha da Oracle: 20%)
+intervalo_s = 30          # de quanto em quanto tempo reajusta
+amostra_s = 300           # de quanto em quanto tempo grava CPU/memória/rede
+limite_pct = 20           # linha de ociosidade da Oracle (ela já mudou 10 -> 15 -> 20)
+amostras = "amostras.jsonl"

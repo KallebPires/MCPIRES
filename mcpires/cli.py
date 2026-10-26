@@ -1,6 +1,7 @@
 """CLI local. Só roda na máquina: é aqui que se liga/desliga, cria tokens e mexe no cofre.
 
   mcpires servir
+  mcpires lastro            (mantém a máquina acima da linha de ociosidade da Oracle)
   mcpires desligar | ligar | estado
   mcpires token criar NOME | listar | revogar NOME
   mcpires segredo listar | gravar NOME | trocar NOME | remover NOME
@@ -74,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--versao", action="version", version=__version__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("servir", help="sobe o servidor HTTP")
+    sub.add_parser("lastro", help="segura memória para a Oracle Always Free não recolher a máquina")
     sub.add_parser("desligar", help="cria o arquivo de trava: tudo passa a responder 503")
     sub.add_parser("ligar", help="remove o arquivo de trava")
     sub.add_parser("estado", help="mostra se está ligado e onde ficam os arquivos")
@@ -94,6 +96,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if a.cmd == "servir":
             cmd_servir(cfg)
+        elif a.cmd == "lastro":
+            from .lastro import rodar
+            rodar(cfg)
         elif a.cmd == "desligar":
             cfg.trava.parent.mkdir(parents=True, exist_ok=True)
             cfg.trava.touch()
