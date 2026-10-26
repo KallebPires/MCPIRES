@@ -9,6 +9,7 @@ Type=simple
 User=__USUARIO__
 Environment=MCPIRES_HOME=__HOME__/.mcpires
 Environment=PYTHONUNBUFFERED=1
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/mcpires/navegadores
 WorkingDirectory=__HOME__
 ExecStart=/opt/mcpires/.venv/bin/mcpires servir
 Restart=on-failure

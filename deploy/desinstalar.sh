@@ -45,6 +45,12 @@ if [[ -f /etc/caddy/Caddyfile ]]; then
   systemctl reload caddy 2>/dev/null || true
 fi
 
+if [[ -f /etc/mcpires-instalou-terraform ]]; then
+  echo "==> Terraform"
+  apt-get remove -y -qq terraform >/dev/null 2>&1 || true
+  rm -f /etc/apt/sources.list.d/hashicorp.list /usr/share/keyrings/hashicorp.gpg /etc/mcpires-instalou-terraform
+fi
+
 echo "==> código"
 rm -f /usr/local/bin/mcpires
 rm -rf /opt/mcpires

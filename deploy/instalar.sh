@@ -9,6 +9,8 @@
 #   --modo tunel   (padrão) pede o token do túnel (Cloudflare Zero Trust -> Tunnels)
 #   --modo caddy   HTTPS com Let's Encrypt; precisa das portas 80/443 abertas
 #   --lastro       liga o serviço que mantém a VM acima da linha de ociosidade da Oracle
+#   --terraform    instala o Terraform (repositório oficial da HashiCorp)
+#   --sem-navegador não instala o Chromium do Playwright (~300 MB)
 #   --porta N      porta local do mcpires (padrão 8765)
 #
 # Desfaz tudo com deploy/desinstalar.sh (os dados em ~/.mcpires ficam).
@@ -19,6 +21,8 @@ DOMINIO=""
 PORTA="8765"
 MODO="tunel"
 LASTRO=0
+TERRAFORM=0
+NAVEGADOR=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --usuario) USUARIO="$2"; shift 2 ;;
@@ -26,7 +30,9 @@ while [[ $# -gt 0 ]]; do
     --porta) PORTA="$2"; shift 2 ;;
     --modo) MODO="$2"; shift 2 ;;
     --lastro) LASTRO=1; shift ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    --terraform) TERRAFORM=1; shift ;;
+    --sem-navegador) NAVEGADOR=0; shift ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     *) echo "opção desconhecida: $1" >&2; exit 2 ;;
   esac
 done
@@ -67,6 +73,13 @@ if [[ "$MODO" == "caddy" ]] && ! command -v caddy >/dev/null; then
     > /etc/apt/sources.list.d/caddy-stable.list
   apt-get update -qq && apt-get install -y -qq caddy >/dev/null
 fi
+if [[ $TERRAFORM -eq 1 ]] && ! command -v terraform >/dev/null; then
+  curl -fsSL https://apt.releases.hashicorp.com/gpg | gpg --dearmor --yes -o /usr/share/keyrings/hashicorp.gpg
+  echo "deb [signed-by=/usr/share/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com $(. /etc/os-release && echo "$VERSION_CODENAME") main" \
+    > /etc/apt/sources.list.d/hashicorp.list
+  apt-get update -qq && apt-get install -y -qq terraform >/dev/null
+  touch /etc/mcpires-instalou-terraform
+fi
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' \
   || { echo "precisa de Python 3.11+" >&2; exit 1; }
 
@@ -77,7 +90,13 @@ if [[ "$ORIGEM" != "/opt/mcpires" ]]; then
 fi
 python3 -m venv /opt/mcpires/.venv
 /opt/mcpires/.venv/bin/pip install -q --upgrade pip
-/opt/mcpires/.venv/bin/pip install -q /opt/mcpires
+if [[ $NAVEGADOR -eq 1 ]]; then
+  /opt/mcpires/.venv/bin/pip install -q "/opt/mcpires[navegador]"
+  # Chromium + bibliotecas do sistema, numa pasta fixa que o serviço enxerga
+  PLAYWRIGHT_BROWSERS_PATH=/opt/mcpires/navegadores /opt/mcpires/.venv/bin/playwright install --with-deps chromium >/dev/null
+else
+  /opt/mcpires/.venv/bin/pip install -q /opt/mcpires
+fi
 ln -sf /opt/mcpires/.venv/bin/mcpires /usr/local/bin/mcpires
 
 echo "==> estado em $HOME_MCP"
