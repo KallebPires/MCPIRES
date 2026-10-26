@@ -36,8 +36,8 @@ valor sem mostrar na tela. Nunca cole token em chat, e-mail ou arquivo do reposi
 
 ### 1.4 Instalar o mcpires na VM
 ```bash
-git clone https://github.com/kallebpires/mcpires.git ~/mcpires && cd ~/mcpires
-git checkout claude/mcp-server-python-qv5mv7     # até o PR ser mergeado
+git clone -b claude/mcp-server-python-qv5mv7 https://github.com/kallebpires/mcpires.git ~/mcpires
+cd ~/mcpires      # (depois que esse branch for para a main, clone sem o -b)
 sudo ./deploy/instalar.sh --usuario "$USER" --dominio mcp.seudominio.com --lastro --terraform
 # cola o token do túnel quando pedir
 ```
