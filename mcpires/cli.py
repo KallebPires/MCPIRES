@@ -64,6 +64,9 @@ def cmd_servir(cfg) -> None:
     filtro = FiltroSegredos(cofre)
     for h in logging.getLogger().handlers:
         h.addFilter(filtro)
+    # o cliente HTTP loga cada URL; algumas APIs (Ticketmaster) põem a chave na URL
+    for nome in ("httpx2", "httpcore2"):
+        logging.getLogger(nome).setLevel(logging.WARNING)
     app = criar_app(cfg)
     # access_log desligado: o caminho da URL pode conter o token
     uvicorn.run(app, host=cfg.host, port=cfg.porta, access_log=False, log_config=None,

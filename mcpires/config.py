@@ -91,6 +91,34 @@ class Config:
     terraform_projetos: dict[str, Path] = field(default_factory=dict)
     terraform_segredos: list[str] = field(default_factory=lambda: ["CLOUDFLARE_API_TOKEN"])
     terraform_prefixos_gratis: list[str] = field(default_factory=list)
+    # google (search console)
+    google_segredo: str = "GOOGLE_SA_JSON"
+    # meta
+    meta_segredo: str = "META_TOKEN"
+    meta_versao: str = "v23.0"
+    meta_pagina: str = ""
+    meta_instagram: str = ""
+    meta_catalogo: str = ""
+    # navegador
+    navegador_executavel: str = ""
+    navegador_sessoes: Path = Path()
+    capturas: Path = Path()
+    # telefonia (twilio)
+    twilio_sid_segredo: str = "TWILIO_ACCOUNT_SID"
+    twilio_token_segredo: str = "TWILIO_AUTH_TOKEN"
+    telefonia_permitir_gasto: bool = False
+    telefonia_teto_mensal_usd: float = 0.0
+    # lojas
+    lojas: dict[str, dict] = field(default_factory=dict)
+    snapshots: Path = Path()
+    # eventos, quadro, ollama
+    ticketmaster_segredo: str = "TICKETMASTER_KEY"
+    quadro: Path = Path()
+    quadro_colunas: list[str] = field(default_factory=lambda: ["a_fazer", "fazendo", "feito"])
+    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_banco: Path = Path()
+    ollama_tempo_s: float = 1800.0
+    ollama_max_simultaneas: int = 2
     # github
     github_api: str = "https://api.github.com"
     github_segredo: str = "GITHUB_TOKEN"
@@ -105,7 +133,7 @@ class Config:
 
     def bloqueados(self) -> list[Path]:
         """Caminhos que nenhuma ferramenta de arquivo pode ler ou escrever."""
-        base = [self.cofre_pasta, self.tokens, self.cofre_arquivo_sops]
+        base = [self.cofre_pasta, self.tokens, self.cofre_arquivo_sops, self.navegador_sessoes]
         return [p.resolve() for p in base + list(self.caminhos_bloqueados)]
 
 
@@ -129,6 +157,13 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
     la = bruto.get("lastro", {})
     cf = bruto.get("cloudflare", {})
     tf = bruto.get("terraform", {})
+    go = bruto.get("google", {})
+    me = bruto.get("meta", {})
+    na = bruto.get("navegador", {})
+    te = bruto.get("telefonia", {})
+    ev = bruto.get("ticketmaster", {})
+    qu = bruto.get("quadro", {})
+    ol = bruto.get("ollama", {})
 
     return Config(
         home=home,
@@ -164,6 +199,28 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
         terraform_projetos={nome: _caminho(p, home) for nome, p in tf.get("projetos", {}).items()},
         terraform_segredos=list(tf.get("segredos", ["CLOUDFLARE_API_TOKEN"])),
         terraform_prefixos_gratis=list(tf.get("prefixos_gratis", PREFIXOS_GRATIS)),
+        google_segredo=str(go.get("segredo", "GOOGLE_SA_JSON")),
+        meta_segredo=str(me.get("segredo", "META_TOKEN")),
+        meta_versao=str(me.get("versao", "v23.0")),
+        meta_pagina=str(me.get("pagina", "")),
+        meta_instagram=str(me.get("instagram", "")),
+        meta_catalogo=str(me.get("catalogo", "")),
+        navegador_executavel=str(na.get("executavel", "")),
+        navegador_sessoes=_caminho(na.get("sessoes", "navegador"), home),
+        capturas=_caminho(na.get("capturas", "capturas"), home),
+        twilio_sid_segredo=str(te.get("sid_segredo", "TWILIO_ACCOUNT_SID")),
+        twilio_token_segredo=str(te.get("token_segredo", "TWILIO_AUTH_TOKEN")),
+        telefonia_permitir_gasto=bool(te.get("permitir_gasto", False)),
+        telefonia_teto_mensal_usd=float(te.get("teto_mensal_usd", 0)),
+        lojas={nome: dict(v) for nome, v in bruto.get("lojas", {}).items()},
+        snapshots=_caminho(est.get("snapshots", "snapshots"), home),
+        ticketmaster_segredo=str(ev.get("segredo", "TICKETMASTER_KEY")),
+        quadro=_caminho(qu.get("banco", "quadro.db"), home),
+        quadro_colunas=list(qu.get("colunas", ["a_fazer", "fazendo", "feito"])),
+        ollama_url=str(ol.get("url", "http://127.0.0.1:11434")).rstrip("/"),
+        ollama_banco=_caminho(ol.get("banco", "ollama.db"), home),
+        ollama_tempo_s=float(ol.get("tempo_s", 1800)),
+        ollama_max_simultaneas=int(ol.get("max_simultaneas", 2)),
         github_api=str(gh.get("api", "https://api.github.com")).rstrip("/"),
         github_segredo=str(gh.get("segredo", "GITHUB_TOKEN")),
         github_repo_padrao=str(gh.get("repo_padrao", "")),

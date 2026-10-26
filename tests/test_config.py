@@ -44,3 +44,11 @@ def test_bloqueados_inclui_cofre_e_tokens(tmp_path):
     cfg = carregar({"MCPIRES_HOME": str(tmp_path)})
     b = cfg.bloqueados()
     assert cfg.cofre_pasta.resolve() in b and cfg.tokens.resolve() in b
+
+
+def test_config_exemplo_carrega(tmp_path):
+    exemplo = Path(__file__).parent.parent / "config.exemplo.toml"
+    cfg = carregar({"MCPIRES_HOME": str(tmp_path), "MCPIRES_CONFIG": str(exemplo)})
+    assert cfg.porta == 8765 and cfg.telefonia_permitir_gasto is False
+    assert cfg.navegador_sessoes.resolve() in cfg.bloqueados()
+    assert cfg.quadro_colunas == ["a_fazer", "fazendo", "feito"] and cfg.lastro_alvo_pct == 25

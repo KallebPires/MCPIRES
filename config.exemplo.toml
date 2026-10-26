@@ -56,3 +56,46 @@ segredos = ["CLOUDFLARE_API_TOKEN"]   # viram variáveis de ambiente do terrafor
 # prefixos_gratis = ["cloudflare_", "random_", "null_", "local_", "time_", "terraform_data", "tls_"]
 [terraform.projetos]
 # dns = "~/infra/dns"
+
+[google]                  # Search Console: JSON da conta de serviço no cofre
+segredo = "GOOGLE_SA_JSON"
+
+[meta]                    # token de página de longa duração no cofre (META_TOKEN)
+segredo = "META_TOKEN"
+versao = "v23.0"
+pagina = ""               # id da página do Facebook
+instagram = ""            # id da conta Instagram Business ligada à página
+catalogo = ""             # id do catálogo (Commerce Manager)
+
+[navegador]
+executavel = ""           # vazio = Chromium do Playwright; ou caminho de um Chrome/Chromium
+sessoes = "navegador"     # cookies dos logins (0600, bloqueado para as ferramentas de arquivo)
+capturas = "capturas"
+
+[telefonia]               # Twilio; comprar número CUSTA, por isso fica travado
+sid_segredo = "TWILIO_ACCOUNT_SID"
+token_segredo = "TWILIO_AUTH_TOKEN"
+permitir_gasto = false
+teto_mensal_usd = 0
+
+# Lojas (uma seção por loja). Token de cada uma no cofre.
+# [lojas.minha-nuvem]
+# plataforma = "nuvemshop"
+# loja_id = "1234567"
+# segredo = "NUVEMSHOP_TOKEN"
+# user_agent = "mcpires (seu@email.com)"
+# [lojas.minha-shopify]
+# plataforma = "shopify"
+# dominio = "minhaloja.myshopify.com"
+# segredo = "SHOPIFY_TOKEN"
+
+[ticketmaster]
+segredo = "TICKETMASTER_KEY"
+
+[quadro]
+colunas = ["a_fazer", "fazendo", "feito"]
+
+[ollama]
+url = "http://127.0.0.1:11434"   # sua GPU (ex.: pelo Tailscale: http://minha-gpu:11434)
+tempo_s = 1800
+max_simultaneas = 2
