@@ -3,7 +3,7 @@
 Servidor MCP pessoal em Python (SDK oficial `mcp` 2.x, classe `MCPServer`), acessível
 por HTTPS (streamable HTTP) para usar como *custom connector* no claude.ai e no Claude Code.
 
-## O que tem (Fase 1)
+## O que tem
 
 | Ferramenta | O que faz |
 |---|---|
@@ -18,6 +18,23 @@ por HTTPS (streamable HTTP) para usar como *custom connector* no claude.ai e no 
 | `github_prs` / `github_ci` | PRs e CI (check-runs + statuses) |
 | `github_merge` / `github_reverter_pr` | merge e a inversa (PR de reversão) — só com `confirmar=True` |
 | `github_issues` / `github_issue_ler` / `github_issue_criar` / `github_issue_fechar` | issues; criar e fechar só com `confirmar=True` |
+| `cloudflare_inventario` | zonas (com plano), Workers, domínios de Workers, Pages |
+| `cloudflare_dns_listar` / `cloudflare_dns_salvar` / `cloudflare_dns_apagar` | DNS; salvar e apagar só com `confirmar=True` (apagar devolve o registro para recriar) |
+| `cloudflare_publicar` / `cloudflare_despublicar` | site estático (pasta com `index.html`, até 2 MB) ou Worker `.js` num subdomínio, via Worker + domínio próprio do Worker |
+| `cloudflare_cache_limpar` | por URL ou tudo, com `confirmar=True` |
+| `cloudflare_erros` / `cloudflare_uso` | erros por Worker e 5xx por rota; invocações do dia contra as 100 mil grátis |
+| `cloudflare_rest` | REST genérico: GET livre, escrita com `confirmar=True`, rotas de cobrança bloqueadas |
+| `terraform_plan` / `terraform_apply` | plan sempre; apply só do plano salvo (< 1 h) e com `confirmar=True`; `destruir=True` é a inversa |
+
+### Custo zero (travas no código)
+
+- Cloudflare: só plano grátis. `cloudflare_rest` recusa escrita em assinaturas, billing, registro de
+  domínio, balanceador, Argo, R2, Stream etc., mesmo com `confirmar=True`. `cloudflare_uso` acusa
+  zona fora do plano grátis. Sites viram um Worker único (sem R2, sem wrangler).
+- Terraform: o apply lê o plano em JSON e recusa criar/alterar recurso fora da lista grátis
+  (`cloudflare_`, `random_`, `null_`, `local_`, `time_`, `terraform_data`, `tls_`) ou de tipo
+  sabidamente pago (balanceador, Argo, registro de domínio, R2, assinatura de plano...). Apagar
+  sempre pode. State local, sem backend pago.
 
 ## Regras de segurança (como estão implementadas)
 
@@ -96,8 +113,14 @@ mudar de novo, ajuste `[lastro] alvo_pct` e `limite_pct`.
    mcpires token criar claude-ai          # anote: aparece uma vez só
    mcpires token criar notebook           # um por cliente/dispositivo
    mcpires segredo gravar GITHUB_TOKEN    # cola o token fine-grained (não aparece na tela)
+   mcpires segredo gravar CLOUDFLARE_API_TOKEN
    ```
-   Ajuste `~/.mcpires/config.toml` (`[areas.repos]`, `[github] repo_padrao`,
+   O token da Cloudflare (My Profile → API Tokens → Create Token → Custom) precisa de:
+   Zone:Read, DNS:Edit, Zone Analytics:Read, Cache Purge:Purge, Account Analytics:Read,
+   Workers Scripts:Edit, Workers Routes:Edit, Pages:Read. Para o Terraform: `sudo apt install terraform`
+   (repositório da HashiCorp) ou o binário oficial.
+   Ajuste `~/.mcpires/config.toml` (`[areas.repos]`, `[github] repo_padrao`, `[cloudflare] conta`,
+   `[terraform.projetos]`,
    `servicos = ["mcpires", "mcpires-lastro", "cloudflared"]`) e `sudo systemctl restart mcpires`.
 6. **Conferir**: `curl https://mcp.seudominio.com/healthz` → `{"status": "ok", ...}`.
    Depois de algumas horas, a ferramenta `ociosidade` deve dar `status: ok`.
@@ -149,7 +172,7 @@ mcpires/
   servidor.py    MCPServer + middleware de auditoria + app final
   lastro.py      memória mínima + amostras para a Oracle Always Free
   cli.py         mcpires servir|lastro|ligar|desligar|estado|token|segredo
-  ferramentas/   maquina, ociosidade, areas, memoria, github
+  ferramentas/   maquina, ociosidade, areas, memoria, github, cloudflare, terraform
 deploy/          mcpires.service, mcpires-lastro.service, mcpires.caddy, instalar.sh, desinstalar.sh
 tests/           pytest (HTTP externo simulado com MockTransport)
 ```
