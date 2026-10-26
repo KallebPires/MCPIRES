@@ -1,4 +1,6 @@
+import calendar
 import json
+from datetime import datetime, timezone
 
 import pytest
 
@@ -141,10 +143,14 @@ async def test_erros_e_uso(montar, cf):
                 {"sum": {"requests": 100, "errors": 3}, "dimensions": {"scriptName": "a"}},
                 {"sum": {"requests": 50, "errors": 9}, "dimensions": {"scriptName": "b"}},
                 {"sum": {"requests": 10, "errors": 1}, "dimensions": {"scriptName": "a"}}]}]}}}
+        hoje = datetime.now(timezone.utc).date().isoformat()
         return {"data": {"viewer": {"accounts": [{"workersInvocationsAdaptive": [
-            {"sum": {"requests": 20_000}}, {"sum": {"requests": 5_000}}]}]}}}
+            {"sum": {"requests": 20_000}, "dimensions": {"date": hoje}},
+            {"sum": {"requests": 5_000}, "dimensions": {"date": hoje}},
+            {"sum": {"requests": 1_000}, "dimensions": {"date": "2000-01-01"}}]}]}}}
 
     cf.rota("POST", f"{V4}/graphql", graphql)
+    cf.rota("GET", f"{V4}/accounts/{CONTA}/subscriptions", ok([{"rate_plan": {"id": "free"}}]))
     srv = montar(cf.fabrica)
     r = await chamar(srv, "cloudflare_erros", zona="exemplo.dev")
     assert not r.erro, r.texto
@@ -154,15 +160,48 @@ async def test_erros_e_uso(montar, cf):
     assert corpo([p for p in cf.pedidos if p.url.path.endswith("/graphql")][0])["variables"]["conta"] == CONTA
 
     r = await chamar(srv, "cloudflare_uso")
-    assert r.dados["workers_hoje"] == 25_000 and r.dados["uso_pct"] == 25.0
+    assert r.dados["plano_workers"] == "grátis" and r.dados["workers_hoje"] == 25_000
+    assert r.dados["uso_pct_hoje"] == 25.0 and r.dados["workers_mes"] == 26_000
     assert r.dados["custo"] == "R$ 0" and r.dados["zonas_fora_do_plano_gratis"] == []
+
+
+def _uso(requisicoes_mes):
+    hoje = datetime.now(timezone.utc).date().isoformat()
+    return {"data": {"viewer": {"accounts": [{"workersInvocationsAdaptive": [
+        {"sum": {"requests": requisicoes_mes}, "dimensions": {"date": hoje}}]}]}}}
 
 
 async def test_uso_acusa_zona_paga(montar, cf):
     cf.rota("GET", f"{V4}/zones", ok([{**ZONA, "plan": {"name": "Pro Website"}}], result_info={"total_pages": 1}))
-    cf.rota("POST", f"{V4}/graphql", {"data": {"viewer": {"accounts": [{"workersInvocationsAdaptive": []}]}}})
+    cf.rota("GET", f"{V4}/accounts/{CONTA}/subscriptions", ok([]))
+    cf.rota("POST", f"{V4}/graphql", _uso(0))
     r = await chamar(montar(cf.fabrica), "cloudflare_uso")
     assert r.dados["zonas_fora_do_plano_gratis"] == ["exemplo.dev"] and "ATENÇÃO" in r.dados["custo"]
+
+
+async def test_uso_no_workers_paid_projeta_excedente(montar, cf):
+    cf.rota("GET", f"{V4}/accounts/{CONTA}/subscriptions",
+            ok([{"rate_plan": {"id": "workers_paid"}}, {"rate_plan": {"id": "free"}}]))
+    agora = datetime.now(timezone.utc)
+    decorrido = (agora - agora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)).total_seconds() / 86400
+    dias = calendar.monthrange(agora.year, agora.month)[1]
+    usado = int(20_000_000 * max(decorrido, 1 / 24) / dias)  # ritmo de ~20 mi no mês
+    cf.rota("POST", f"{V4}/graphql", _uso(usado))
+    r = await chamar(montar(cf.fabrica), "cloudflare_uso")
+    d = r.dados
+    assert d["plano_workers"] == "Workers Paid" and d["planos_da_conta"] == ["free", "workers_paid"]
+    assert 19_000_000 < d["projecao_mes"] < 21_000_000
+    assert "US$ 5/mês" in d["custo"] and "excedente projetado" in d["custo"] and "COBRADO" in d["observacao"]
+    cf.rota("POST", f"{V4}/graphql", _uso(10))
+    assert "sem excedente" in (await chamar(montar(cf.fabrica), "cloudflare_uso")).dados["custo"]
+
+
+async def test_uso_sem_permissao_de_billing(montar, cf):
+    cf.rota("GET", f"{V4}/accounts/{CONTA}/subscriptions",
+            {"success": False, "errors": [{"code": 9109, "message": "Unauthorized"}]}, status=403)
+    cf.rota("POST", f"{V4}/graphql", _uso(5))
+    r = await chamar(montar(cf.fabrica), "cloudflare_uso")
+    assert r.dados["planos_da_conta"] is None and "Billing: Read" in r.dados["custo"]
 
 
 async def test_rest_generico(montar, cf):

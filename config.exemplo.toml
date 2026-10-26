@@ -48,7 +48,9 @@ amostras = "amostras.jsonl"
 [cloudflare]              # plano grátis; token em cofre: mcpires segredo gravar CLOUDFLARE_API_TOKEN
 segredo = "CLOUDFLARE_API_TOKEN"
 conta = ""                # Account ID (painel da Cloudflare, barra lateral da conta)
-limite_diario = 100000    # invocações grátis de Workers por dia
+limite_diario = 100000    # plano grátis: invocações de Workers por dia (passar = erro)
+incluido_mensal_paid = 10000000  # Workers Paid: incluído no mês (passar = cobrança)
+preco_milhao_usd = 0.30   # Workers Paid: preço por milhão excedente
 
 [terraform]
 binario = "terraform"

@@ -6,12 +6,14 @@ Custo zero é regra, não esperança:
     registro de domínio, balanceador, Argo...), mesmo com confirmar=True;
   - sites estáticos viram um Worker único (sem wrangler, sem R2), no limite
     de 3 MB do plano grátis;
-  - cloudflare_uso mostra as invocações do dia contra as 100 mil grátis.
+  - cloudflare_uso lê o plano real da conta (grátis ou Workers Paid) e mostra
+    uso e projeção contra o limite certo, com o custo que isso dá.
 """
 
 from __future__ import annotations
 
 import base64
+import calendar
 import json
 import mimetypes
 import re
@@ -331,26 +333,55 @@ def registrar(srv: MCPServer, rec: Recursos) -> None:
 
     @srv.tool()
     async def cloudflare_uso() -> dict[str, Any]:
-        """Invocações de Workers hoje (UTC) contra o limite grátis diário, e o plano de cada zona."""
+        """Uso de Workers contra o plano REAL da conta, e o que isso custa.
+
+        Lê a assinatura da conta: no Workers Paid compara o mês com os 10 milhões
+        incluídos e projeta o fim do mês (passar disso é cobrado); no grátis compara
+        o dia com as 100 mil diárias (passar disso dá erro, não cobrança).
+        Também acusa zona fora do plano grátis.
+        """
         conta = _conta()
-        ate = datetime.now(timezone.utc).replace(microsecond=0)
-        desde = ate.replace(hour=0, minute=0, second=0)
+        agora = datetime.now(timezone.utc).replace(microsecond=0)
+        inicio_mes = agora.replace(day=1, hour=0, minute=0, second=0)
+        try:
+            assinaturas = (await _pedir("GET", f"/accounts/{conta}/subscriptions"))["result"] or []
+            planos = sorted({(s.get("rate_plan") or {}).get("id", "") for s in assinaturas} - {""})
+        except Erro:
+            planos = None  # token sem Billing:Read
         dados = await _graphql(
-            "query($conta: String!, $desde: Time!, $ate: Time!) { viewer { accounts(filter: {accountTag: $conta}) {"
-            " workersInvocationsAdaptive(limit: 1000, filter: {datetime_geq: $desde, datetime_leq: $ate}) {"
-            " sum { requests } } } } }",
-            {"conta": conta, "desde": desde.isoformat(), "ate": ate.isoformat()})
-        hoje = sum(g["sum"]["requests"] for g in dados["viewer"]["accounts"][0]["workersInvocationsAdaptive"])
-        limite = cfg.cloudflare_limite_diario
+            "query($conta: String!, $desde: Date!, $ate: Date!) { viewer { accounts(filter: {accountTag: $conta}) {"
+            " workersInvocationsAdaptive(limit: 10000, filter: {date_geq: $desde, date_leq: $ate}) {"
+            " sum { requests } dimensions { date } } } } }",
+            {"conta": conta, "desde": inicio_mes.date().isoformat(), "ate": agora.date().isoformat()})
+        grupos = dados["viewer"]["accounts"][0]["workersInvocationsAdaptive"]
+        hoje = sum(g["sum"]["requests"] for g in grupos if g["dimensions"]["date"] == agora.date().isoformat())
+        mes = sum(g["sum"]["requests"] for g in grupos)
+        dias_mes = calendar.monthrange(agora.year, agora.month)[1]
+        decorrido = max((agora - inicio_mes).total_seconds() / 86400, 1 / 24)
+        projecao = round(mes / decorrido * dias_mes)
         zonas = await _listar("/zones")
-        pagas = [z["name"] for z in zonas if "free" not in str((z.get("plan") or {}).get("name", "")).lower()]
-        return {
-            "workers_hoje": hoje, "limite_diario_gratis": limite,
-            "uso_pct": round(100 * hoje / limite, 1) if limite else None,
-            "zonas_fora_do_plano_gratis": pagas,
-            "custo": "R$ 0" if not pagas else "ATENÇÃO: há zona em plano pago",
-            "observacao": "no plano grátis, passar do limite diário dá erro nas requisições, não cobrança",
-        }
+        zonas_pagas = [z["name"] for z in zonas if "free" not in str((z.get("plan") or {}).get("name", "")).lower()]
+        r: dict[str, Any] = {"planos_da_conta": planos, "workers_hoje": hoje, "workers_mes": mes,
+                             "projecao_mes": projecao, "zonas_fora_do_plano_gratis": zonas_pagas}
+        if planos is None:
+            r["custo"] = "desconhecido: dê Account > Billing: Read ao token para eu ler o plano"
+        elif "workers_paid" in planos:
+            incluido = cfg.cloudflare_incluido_mensal_paid
+            excedente = max(0, projecao - incluido)
+            extra = round(excedente / 1_000_000 * cfg.cloudflare_preco_milhao_usd, 2)
+            r |= {"plano_workers": "Workers Paid", "incluido_mes": incluido,
+                  "uso_pct_mes": round(100 * mes / incluido, 1), "projecao_pct": round(100 * projecao / incluido, 1),
+                  "custo": f"US$ 5/mês fixo (assinatura que já existe)"
+                           + (f" + ~US$ {extra} de excedente projetado" if extra else "; sem excedente projetado"),
+                  "observacao": "no Workers Paid passar do incluído é COBRADO, não bloqueado"}
+        else:
+            limite = cfg.cloudflare_limite_diario
+            r |= {"plano_workers": "grátis", "limite_diario": limite,
+                  "uso_pct_hoje": round(100 * hoje / limite, 1) if limite else None,
+                  "custo": "R$ 0", "observacao": "no plano grátis, passar do limite diário dá erro, não cobrança"}
+        if zonas_pagas:
+            r["custo"] += f" | ATENÇÃO: zona em plano pago: {', '.join(zonas_pagas)}"
+        return r
 
     # ------------------------------------------------------------ REST genérico
 

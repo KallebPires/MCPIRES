@@ -86,6 +86,8 @@ class Config:
     cloudflare_segredo: str = "CLOUDFLARE_API_TOKEN"
     cloudflare_conta: str = ""
     cloudflare_limite_diario: int = 100_000
+    cloudflare_incluido_mensal_paid: int = 10_000_000
+    cloudflare_preco_milhao_usd: float = 0.30
     # terraform
     terraform_binario: str = "terraform"
     terraform_projetos: dict[str, Path] = field(default_factory=dict)
@@ -195,6 +197,8 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
         cloudflare_segredo=str(cf.get("segredo", "CLOUDFLARE_API_TOKEN")),
         cloudflare_conta=str(cf.get("conta", "")),
         cloudflare_limite_diario=int(cf.get("limite_diario", 100_000)),
+        cloudflare_incluido_mensal_paid=int(cf.get("incluido_mensal_paid", 10_000_000)),
+        cloudflare_preco_milhao_usd=float(cf.get("preco_milhao_usd", 0.30)),
         terraform_binario=str(tf.get("binario", "terraform")),
         terraform_projetos={nome: _caminho(p, home) for nome, p in tf.get("projetos", {}).items()},
         terraform_segredos=list(tf.get("segredos", ["CLOUDFLARE_API_TOKEN"])),
