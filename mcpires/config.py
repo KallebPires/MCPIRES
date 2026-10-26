@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any
 
 PREFIXO_ENV = "MCPIRES__"
+# tipos de recurso Terraform que o apply aceita (o resto pode custar dinheiro)
+PREFIXOS_GRATIS = ["cloudflare_", "random_", "null_", "local_", "time_", "terraform_data", "tls_"]
 
 
 def _caminho(valor: str | Path, base: Path) -> Path:
@@ -79,6 +81,16 @@ class Config:
     lastro_intervalo_s: float = 30.0
     lastro_amostra_s: float = 300.0
     lastro_limite_pct: float = 20.0
+    # cloudflare
+    cloudflare_api: str = "https://api.cloudflare.com/client/v4"
+    cloudflare_segredo: str = "CLOUDFLARE_API_TOKEN"
+    cloudflare_conta: str = ""
+    cloudflare_limite_diario: int = 100_000
+    # terraform
+    terraform_binario: str = "terraform"
+    terraform_projetos: dict[str, Path] = field(default_factory=dict)
+    terraform_segredos: list[str] = field(default_factory=lambda: ["CLOUDFLARE_API_TOKEN"])
+    terraform_prefixos_gratis: list[str] = field(default_factory=list)
     # github
     github_api: str = "https://api.github.com"
     github_segredo: str = "GITHUB_TOKEN"
@@ -115,6 +127,8 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
     mem = bruto.get("memoria", {})
     gh = bruto.get("github", {})
     la = bruto.get("lastro", {})
+    cf = bruto.get("cloudflare", {})
+    tf = bruto.get("terraform", {})
 
     return Config(
         home=home,
@@ -142,6 +156,14 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
         lastro_intervalo_s=float(la.get("intervalo_s", 30)),
         lastro_amostra_s=float(la.get("amostra_s", 300)),
         lastro_limite_pct=float(la.get("limite_pct", 20)),
+        cloudflare_api=str(cf.get("api", "https://api.cloudflare.com/client/v4")).rstrip("/"),
+        cloudflare_segredo=str(cf.get("segredo", "CLOUDFLARE_API_TOKEN")),
+        cloudflare_conta=str(cf.get("conta", "")),
+        cloudflare_limite_diario=int(cf.get("limite_diario", 100_000)),
+        terraform_binario=str(tf.get("binario", "terraform")),
+        terraform_projetos={nome: _caminho(p, home) for nome, p in tf.get("projetos", {}).items()},
+        terraform_segredos=list(tf.get("segredos", ["CLOUDFLARE_API_TOKEN"])),
+        terraform_prefixos_gratis=list(tf.get("prefixos_gratis", PREFIXOS_GRATIS)),
         github_api=str(gh.get("api", "https://api.github.com")).rstrip("/"),
         github_segredo=str(gh.get("segredo", "GITHUB_TOKEN")),
         github_repo_padrao=str(gh.get("repo_padrao", "")),

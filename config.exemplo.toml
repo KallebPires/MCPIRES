@@ -44,3 +44,15 @@ intervalo_s = 30          # de quanto em quanto tempo reajusta
 amostra_s = 300           # de quanto em quanto tempo grava CPU/memória/rede
 limite_pct = 20           # linha de ociosidade da Oracle (ela já mudou 10 -> 15 -> 20)
 amostras = "amostras.jsonl"
+
+[cloudflare]              # plano grátis; token em cofre: mcpires segredo gravar CLOUDFLARE_API_TOKEN
+segredo = "CLOUDFLARE_API_TOKEN"
+conta = ""                # Account ID (painel da Cloudflare, barra lateral da conta)
+limite_diario = 100000    # invocações grátis de Workers por dia
+
+[terraform]
+binario = "terraform"
+segredos = ["CLOUDFLARE_API_TOKEN"]   # viram variáveis de ambiente do terraform
+# prefixos_gratis = ["cloudflare_", "random_", "null_", "local_", "time_", "terraform_data", "tls_"]
+[terraform.projetos]
+# dns = "~/infra/dns"
