@@ -14,7 +14,8 @@ valor sem mostrar na tela. Nunca cole token em chat, e-mail ou arquivo do reposi
 ### 1.1 Domínio: `mcp.genesisinnovation.com.br`
 O `genesisinnovation.com.br` é seu (Registro.br) e já está na Cloudflare, sem nenhum
 subdomínio em uso. Hoje ele redireciona tudo para o `.io`.
-- [ ] **Antes de criar o túnel**, restringir a regra de redirecionamento da zona
+- [x] **Feito em 26/10/2026** (regra na versão 2; o apex e o www continuam com 301 para o `.io`,
+      conferido com curl antes e depois). Antes de criar o túnel, restringir a regra de redirecionamento da zona
       (Rules → Redirect Rules → "genesisinnovation.com.br -> .io") de "todas as requisições"
       para só estes hosts:
       `(http.host in {"genesisinnovation.com.br" "www.genesisinnovation.com.br"})`.
