@@ -10,6 +10,7 @@ por HTTPS (streamable HTTP) para usar como *custom connector* no claude.ai e no 
 | `executar` | roda `bash -c` com pasta, tempo-limite (máx. 900 s, mata o grupo de processos), saída cortada em ~60 kB mantendo o fim; `segredos=[...]` vira variável de ambiente |
 | `ler_arquivo` / `escrever_arquivo` / `apagar_arquivo` / `listar_pasta` | arquivos; ler com `inicio`/`quantidade`; apagar manda para a lixeira (dá pra recuperar) |
 | `saude` | CPU, carga, memória, discos, uptime e serviços (`systemctl is-active`) |
+| `ociosidade` | p95 de CPU e memória dos últimos 7 dias contra a linha de recolhimento da Oracle Always Free |
 | `segredos` | lista **só os nomes** do cofre |
 | `area_criar` / `area_derrubar` / `area_listar` | áreas isoladas com `git worktree`; derrubar só depois de `git bundle verify` |
 | `limpeza` | **mede** o que dá pra apagar sem perder nada (não apaga) |
@@ -60,23 +61,35 @@ variáveis de ambiente. Qualquer chave pode ser sobreposta com `MCPIRES__SECAO__
 `MCPIRES__MAQUINA__SERVICOS='["caddy","mcpires"]'`. `MCPIRES_HOME` muda a pasta de estado e
 `MCPIRES_CONFIG` aponta outro arquivo. Nenhum domínio, projeto ou conta está no código.
 
-## Subir numa VM do zero até conectar no claude.ai
+## Subir do zero a custo R$ 0 (Oracle Always Free + Cloudflare Tunnel)
 
-Testado para Debian 12 / Ubuntu 22.04+ (Python 3.11+). Exemplo com uma VM pequena
-(1 vCPU, 1–2 GB basta).
+Custo: **R$ 0/mês**. A máquina é a A1 grátis da Oracle (ARM, 4 núcleos, 24 GB), o HTTPS vem
+do Cloudflare Tunnel (grátis, sem porta aberta, sem IP fixo, sem Caddy) e o domínio é um
+subdomínio de um domínio que você já tem na Cloudflare.
 
-1. **VM e firewall**: crie a VM com IP público fixo e libere as portas **80 e 443** (o Caddy
-   usa a 80 para emitir o certificado). A porta 8765 **não** deve ficar aberta: o mcpires só
-   escuta em 127.0.0.1.
-2. **DNS**: crie um registro `A` (ex.: `mcp.seudominio.com`) apontando para o IP da VM.
-   Espere resolver: `dig +short mcp.seudominio.com`.
-3. **Código** (na VM, com seu usuário):
+**Ociosidade**: a Oracle recolhe instância grátis quando, em 7 dias, CPU (p95), rede e memória
+ficam **todas** abaixo de 20%. O serviço `mcpires-lastro` segura só a memória que falta para
+o uso ficar em 25% (encolhe sozinho quando algo de verdade usa a RAM, roda com prioridade
+mínima e é o primeiro que o kernel mata se faltar memória). A ferramenta `ociosidade` mostra
+o p95 dos últimos 7 dias contra a linha. A Oracle já mudou essa linha (10% → 15% → 20%): se
+mudar de novo, ajuste `[lastro] alvo_pct` e `limite_pct`.
+
+1. **Conta Oracle**: crie em cloud.oracle.com (pede cartão só para verificar; mantenha a
+   conta como *Free Tier*). A **região principal não muda depois** e a A1 só existe nela:
+   escolha pensando em vaga: São Paulo vive sem A1; Vinhedo é a outra região no Brasil.
+2. **VM**: Compute → Instances → Create. Imagem **Ubuntu 24.04 (aarch64)**, shape
+   **VM.Standard.A1.Flex** com **4 OCPU e 24 GB**, disco de boot 50 GB (o grátis total é 200 GB).
+   Em *Oracle Cloud Agent*, deixe **Compute Instance Monitoring** ligado (é por ele que a
+   Oracle enxerga a memória). Não precisa abrir porta nenhuma além do SSH.
+   Se der *Out of host capacity*, tente outro *availability domain* ou outro horário.
+3. **Túnel**: no painel da Cloudflare, Zero Trust → Networks → Tunnels → Create tunnel
+   (cloudflared). Copie o **token** do comando de instalação. Em *Public Hostname*, aponte
+   `mcp.seudominio.com` para `http://localhost:8765`.
+4. **Código e instalação** (na VM, por SSH):
    ```bash
    git clone https://github.com/<voce>/<este-repo>.git ~/mcpires && cd ~/mcpires
-   ```
-4. **Instalar** (Caddy, venv em `/opt/mcpires`, serviço systemd rodando como você, bloco do Caddy):
-   ```bash
-   sudo ./deploy/instalar.sh --usuario "$USER" --dominio mcp.seudominio.com
+   sudo ./deploy/instalar.sh --usuario "$USER" --dominio mcp.seudominio.com --lastro
+   # cola o token do túnel quando pedir (não aparece na tela)
    ```
 5. **Token e segredos** (como você, não root):
    ```bash
@@ -84,9 +97,10 @@ Testado para Debian 12 / Ubuntu 22.04+ (Python 3.11+). Exemplo com uma VM pequen
    mcpires token criar notebook           # um por cliente/dispositivo
    mcpires segredo gravar GITHUB_TOKEN    # cola o token fine-grained (não aparece na tela)
    ```
-   Ajuste `~/.mcpires/config.toml` (`[areas.repos]`, `[github] repo_padrao`, `servicos`) e
-   `sudo systemctl restart mcpires`.
+   Ajuste `~/.mcpires/config.toml` (`[areas.repos]`, `[github] repo_padrao`,
+   `servicos = ["mcpires", "mcpires-lastro", "cloudflared"]`) e `sudo systemctl restart mcpires`.
 6. **Conferir**: `curl https://mcp.seudominio.com/healthz` → `{"status": "ok", ...}`.
+   Depois de algumas horas, a ferramenta `ociosidade` deve dar `status: ok`.
 7. **claude.ai**: Settings → Connectors → *Add custom connector* → URL
    `https://mcp.seudominio.com/mcp/<token-claude-ai>/` (sem OAuth).
 8. **Claude Code**:
@@ -95,13 +109,21 @@ Testado para Debian 12 / Ubuntu 22.04+ (Python 3.11+). Exemplo com uma VM pequen
      --header "Authorization: Bearer <token-notebook>"
    ```
 
+Num **PC comum** (Linux) é o mesmo comando sem `--lastro`. Numa VPS com IP público e portas
+80/443 abertas dá para usar Caddy no lugar do túnel: `--modo caddy` (DNS tipo `A` apontando
+para a VM).
+
+**Sobre o token na URL**: com o túnel, a Cloudflare termina o HTTPS e enxerga a URL. Os logs
+locais (uvicorn, cloudflared em nível info, auditoria) não gravam o token.
+
 ### Operação
 
 - Desligar tudo agora: `mcpires desligar` (religar: `mcpires ligar`). Vale também via SSH do celular.
 - Revogar um dispositivo: `mcpires token revogar notebook`.
 - Ver o que foi feito: `tail -f ~/.mcpires/auditoria.jsonl | jq .`
 - Logs do serviço: `journalctl -u mcpires -f` (o token não aparece: o log de acesso está desligado).
-- Endurecimento extra do Caddy: em erro de upstream o log de erro do Caddy pode incluir a URI.
+- Lastro: `systemctl status mcpires-lastro`; amostras em `~/.mcpires/amostras.jsonl` (8 dias).
+- Só no modo Caddy, endurecimento extra: em erro de upstream o log de erro do Caddy pode incluir a URI.
   Para cortar isso, ponha nas opções globais do `/etc/caddy/Caddyfile`:
   `{ log default { exclude http.log.error } }`.
 - Desinstalar: `sudo /opt/mcpires/deploy/desinstalar.sh` (mantém `~/.mcpires`; `--apagar-dados --usuario EU` apaga).
@@ -125,8 +147,9 @@ mcpires/
   auditoria.py   JSONL
   portao.py      ASGI na frente do SDK: trava, /healthz, token, reescrita do caminho
   servidor.py    MCPServer + middleware de auditoria + app final
-  cli.py         mcpires servir|ligar|desligar|estado|token|segredo
-  ferramentas/   maquina, areas, memoria, github
-deploy/          mcpires.service, mcpires.caddy, instalar.sh, desinstalar.sh
+  lastro.py      memória mínima + amostras para a Oracle Always Free
+  cli.py         mcpires servir|lastro|ligar|desligar|estado|token|segredo
+  ferramentas/   maquina, ociosidade, areas, memoria, github
+deploy/          mcpires.service, mcpires-lastro.service, mcpires.caddy, instalar.sh, desinstalar.sh
 tests/           pytest (HTTP externo simulado com MockTransport)
 ```
