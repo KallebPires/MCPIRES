@@ -8,6 +8,9 @@ set -euo pipefail
 USUARIO="${MCPIRES_USUARIO:-${SUDO_USER:-ubuntu}}"
 [[ $EUID -eq 0 ]] || { echo "rode com sudo" >&2; exit 1; }
 CASA="$(getent passwd "$USUARIO" | cut -d: -f6)"
+# As mesmas funções da instalação (uma cópia só da regra de iptables e do Caddyfile).
+# shellcheck source=vm-gratis.sh
+VM_GRATIS_SO_FUNCOES=1 source "$(dirname "$0")/vm-gratis.sh"
 APAGAR=""; [[ "${1:-}" == "--apagar-dados" ]] && APAGAR="--apagar-volumes"
 
 if [[ -x /opt/mcpires/deploy/evolution/desinstalar.sh ]]; then
@@ -18,12 +21,15 @@ if [[ -x /opt/mcpires/deploy/desinstalar.sh ]]; then
   if [[ -n "$APAGAR" ]]; then bash /opt/mcpires/deploy/desinstalar.sh --apagar-dados --usuario "$USUARIO"
   else bash /opt/mcpires/deploy/desinstalar.sh; fi
 fi
-systemctl disable --now duckdns.timer >/dev/null 2>&1 || true
-rm -f /etc/systemd/system/duckdns.service /etc/systemd/system/duckdns.timer /etc/duckdns.env
+systemctl disable --now duckdns.timer reserva-ram >/dev/null 2>&1 || true
+rm -f /etc/systemd/system/duckdns.service /etc/systemd/system/duckdns.timer /etc/duckdns.env \
+  /etc/systemd/system/reserva-ram.service
+caddy_log_padrao /etc/caddy/Caddyfile
+systemctl reload caddy >/dev/null 2>&1 || true
 systemctl daemon-reload
 for p in 80 443; do
-  iptables -D INPUT -p tcp --dport "$p" -m state --state NEW -j ACCEPT 2>/dev/null || true
+  iptables -D INPUT -p tcp -m state --state NEW -m tcp --dport "$p" -j ACCEPT 2>/dev/null || true
 done
-command -v netfilter-persistent >/dev/null && netfilter-persistent save >/dev/null 2>&1 || true
+portas_no_arquivo fechar /etc/iptables/rules.v4
 rm -f "$CASA/.git-credentials"
 echo "desfeito. Código em $CASA/mcpires fica (apague à mão se quiser). VM: encerre no painel da Oracle."

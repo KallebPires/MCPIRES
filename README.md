@@ -123,11 +123,24 @@ variáveis de ambiente. Qualquer chave pode ser sobreposta com `MCPIRES__SECAO__
 
 ## Subir tudo de graça (Oracle Always Free + DuckDNS), um comando
 
-Custo: R$0/mês dentro do Always Free (VM ARM). Faz Docker, Node + navegador, mcpires + Caddy (HTTPS),
-Evolution (WhatsApp) e DuckDNS (domínio grátis que segue o IP).
+Custo: R$0/mês. Faz Docker, Node + navegador, mcpires + Caddy (HTTPS), Evolution (WhatsApp),
+DuckDNS (domínio grátis que segue o IP) e a reserva de RAM contra o recolhimento por ociosidade.
 
-1. Oracle Cloud: crie a VM **Ubuntu 24.04, shape Ampere A1** (2 OCPU, 12 GB). Na VCN →
-   Security List, libere entrada **TCP 80 e 443**. Opcional: alerta de orçamento de US$1.
+**Regras da conta (não negociáveis):**
+- O cadastro pede cartão (verificação de identidade; pode aparecer uma pré-autorização que volta).
+  **Nunca** clique em *Upgrade* / *Pay As You Go*: sem isso a Oracle não cobra.
+- Nos 30 dias de trial, os créditos deixam criar recurso pago: não crie nada sem o selo
+  **"Always Free-eligible"**.
+- Crie um **Budget** com alerta a partir de R$ 1.
+- A1 no total: **2 OCPU / 12 GB** (o limite caiu pela metade em jun/2026; tutorial com 4/24 está
+  velho e passar do limite faz a Oracle apagar as A1). Na **home region**.
+
+**Passos:**
+1. Oracle: VM **Ubuntu 24.04 (aarch64), shape VM.Standard.A1.Flex, 2 OCPU / 12 GB, disco 50 GB**,
+   VCN com subnet pública. "Out of capacity": outro Availability Domain ou outro horário.
+   Na **Security List** da VCN, libere entrada **TCP 80 e 443** (o script abre o iptables da VM;
+   são dois lugares). Na aba *Oracle Cloud Agent* da instância, ligue o plugin
+   **Compute Instance Monitoring** (sem ele o painel não mostra Memory Utilization).
 2. duckdns.org: crie um subdomínio (ex.: `meumcp`) e copie o token.
 3. GitHub: token fine-grained só com *Contents: Read* neste repo.
 4. Na VM:
@@ -136,11 +149,23 @@ Evolution (WhatsApp) e DuckDNS (domínio grátis que segue o IP).
    curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN_LEITURA" \
      https://raw.githubusercontent.com/KallebPires/MCPIRES/main/deploy/vm-gratis.sh | sudo -E bash
    ```
-   (`... | sudo -E bash -s -- --seco` mostra o plano sem mudar nada.) O fim imprime os 3 passos que são seus:
-   token do claude.ai, `GITHUB_TOKEN` com escrita e o QR do WhatsApp.
+   (`... | sudo -E bash -s -- --seco` mostra o plano sem mudar nada.) O fim imprime os passos que são
+   seus: token do claude.ai, `GITHUB_TOKEN` com escrita e o QR do WhatsApp.
+5. Conferir: `sudo ~/mcpires/deploy/vm-gratis-conferir.sh` (sai com o número de falhas). Rode de
+   novo logo depois de `sudo reboot`: ele mede em quantos segundos cada serviço voltou.
 
-Inversa: `sudo ~/mcpires/deploy/vm-gratis-desfazer.sh [--apagar-dados]`. A Oracle pode recuperar VM
-ociosa (CPU, rede e memória < 20% por 7 dias): se acontecer, VM nova + o mesmo comando.
+**Pronto =** o conferir sem falhas (shape A1 2/12, serviços ativos e no boot, `/healthz` 200,
+`/mcp` recusa sem token, token errado e revogado, token válido lista as ferramentas, token em
+nenhum log, só 22/80/443 fora do loopback, memória ≥ 25%, volta em ≤ 2 min após reboot) **e** a
+lista manual que ele imprime: `/healthz` pelo celular no 4G, `nmap` de fora, e após 48 h Memory
+Utilization > 25% e Cost Analysis em R$ 0.
+
+**Ociosidade:** a Oracle recolhe uma A1 Always Free se CPU (p95), rede **e** memória ficarem
+**todas** abaixo de 20% por 7 dias. O serviço `reserva-ram` segura 3,5 GB (~30%) parados, sem CPU
+(`RESERVA_RAM_MB=2000` para menos; `0` desliga). Sem stress de CPU e sem runner do GitHub na VM
+(seria código de terceiros na máquina dos segredos). Plano B: VM nova + o mesmo comando (~15 min).
+
+Inversa: `sudo ~/mcpires/deploy/vm-gratis-desfazer.sh [--apagar-dados]`.
 
 ## Subir numa VM do zero até conectar no claude.ai
 
