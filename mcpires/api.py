@@ -1,5 +1,5 @@
 """Cliente HTTP com token do cofre, base de todas as integrações (GitHub,
-Cloudflare, Google, Meta).
+Cloudflare, Google, Meta, Evolution/WhatsApp).
 
 Um lugar só sabe: ler o segredo do cofre (e dizer como gravá-lo se faltar),
 montar o cliente trocável em teste (rec.http) e transformar erro HTTP numa
