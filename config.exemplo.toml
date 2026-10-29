@@ -52,3 +52,8 @@ segredo = "GOOGLE_SERVICE_ACCOUNT_JSON"  # JSON da conta de serviço; adicione o
 segredo = "META_ACCESS_TOKEN"      # token de longa duração com instagram_content_publish
 ig_usuario = ""                    # id da conta Instagram profissional
 versao = "v23.0"
+
+[whatsapp]
+url = "http://127.0.0.1:8080"     # Evolution API (deploy/evolution/); só em 127.0.0.1
+segredo = "EVOLUTION_API_KEY"     # nome no cofre (a mesma AUTHENTICATION_API_KEY da Evolution)
+instancia = ""                    # instância padrão (ex.: "kalleb"); cada ferramenta aceita instancia=

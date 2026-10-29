@@ -27,6 +27,9 @@ por HTTPS (streamable HTTP) para usar como *custom connector* no claude.ai e no 
 | `cloudflare_inventario` / `cloudflare_dns` / `cloudflare_cache` / `cloudflare_rest` | zonas e Workers; DNS listar/criar/apagar; limpar cache; API v4 direta (escrita só com `confirmar=True`) |
 | `search_console_sites` / `_estado` / `_inspecionar` / `_sitemap` | Google Search Console por conta de serviço: desempenho, indexação de uma URL, sitemaps (enviar/apagar com `confirmar=True`) |
 | `meta_posts` / `meta_insights` | Instagram profissional: listar, publicar imagem (sem inversa pela API, exige `confirmar=True`) e métricas de um post |
+| `whatsapp_instancias` / `whatsapp_conectar` | números na Evolution API: listar, estado, criar/apagar, QR ou código de pareamento, desconectar (mudanças com `confirmar=True`) |
+| `whatsapp_enviar` / `whatsapp_apagar_mensagem` | texto ou mídia (https) para número ou grupo; a inversa apaga para todos pela id devolvida (as duas com `confirmar=True`) |
+| `whatsapp_conversas` / `whatsapp_mensagens` / `whatsapp_grupos` / `whatsapp_verificar` | leitura: conversas recentes, histórico de uma conversa, grupos, quais números têm WhatsApp |
 
 ## A factory sem máquina (custo zero)
 
@@ -56,6 +59,25 @@ Para ligar (uma vez):
 | `CLOUDFLARE_API_TOKEN` (+ `cloudflare.conta`) | `cloudflare_*` | Cloudflare → My Profile → API Tokens (Zone DNS Edit, Cache Purge, Workers Scripts Read) |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | `search_console_*` | Google Cloud → conta de serviço → chave JSON; adicione o e-mail dela como usuário no Search Console |
 | `META_ACCESS_TOKEN` (+ `meta.ig_usuario`) | `meta_*` | Meta for Developers → token de longa duração com `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights` |
+| `EVOLUTION_API_KEY` (+ `whatsapp.instancia`) | `whatsapp_*` | gerado e gravado sozinho por `deploy/evolution/instalar.sh --aplicar` (veja abaixo) |
+
+### WhatsApp (Evolution API na mesma VM)
+
+Mesmo motor que a Genesis roda em produção (Evolution API v2.3.6, Baileys, pareamento por QR).
+Precisa de Docker na VM; rode como o usuário do serviço mcpires, não root:
+
+```bash
+deploy/evolution/instalar.sh            # seco: valida o compose
+deploy/evolution/instalar.sh --aplicar  # sobe em 127.0.0.1:8080 e grava EVOLUTION_API_KEY no cofre
+```
+
+Em `~/.mcpires/config.toml`: `[whatsapp] instancia = "kalleb"`, reinicie o mcpires e, pelo Claude:
+`whatsapp_instancias acao="criar" confirmar=True` → `whatsapp_conectar` (escaneie o QR em WhatsApp →
+Aparelhos conectados) → `whatsapp_instancias acao="estado"` até `open`.
+Inversa: `deploy/evolution/desinstalar.sh` (sessões e histórico ficam; `--apagar-volumes` apaga).
+
+Aviso de negócio: Baileys é cliente **não oficial** do WhatsApp Web. Número usado para disparo em
+massa pode ser banido. Para número de cliente pagante, a alternativa oficial é a Cloud API da Meta.
 
 ## Regras de segurança (como estão implementadas)
 
@@ -165,7 +187,8 @@ mcpires/
   portao.py      ASGI na frente do SDK: trava, /healthz, token, reescrita do caminho
   servidor.py    MCPServer + middleware de auditoria + app final
   cli.py         mcpires servir|ligar|desligar|estado|token|segredo
-  ferramentas/   maquina, areas, memoria, github
+  ferramentas/   maquina, areas, memoria, github, cloudflare, meta, whatsapp, ...
 deploy/          mcpires.service, mcpires.caddy, instalar.sh, desinstalar.sh
+  evolution/     compose.yml, instalar.sh, desinstalar.sh (WhatsApp)
 tests/           pytest (HTTP externo simulado com MockTransport)
 ```

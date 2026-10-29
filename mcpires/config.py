@@ -90,6 +90,10 @@ class Config:
     meta_versao: str = "v23.0"
     meta_segredo: str = "META_ACCESS_TOKEN"
     meta_ig_usuario: str = ""
+    # whatsapp (evolution api v2, self-hosted; apikey no cofre)
+    whatsapp_url: str = "http://127.0.0.1:8080"
+    whatsapp_segredo: str = "EVOLUTION_API_KEY"
+    whatsapp_instancia: str = ""
 
     @property
     def hosts_permitidos(self) -> list[str]:
@@ -125,6 +129,7 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
     cf = bruto.get("cloudflare", {})
     goo = bruto.get("google", {})
     me = bruto.get("meta", {})
+    wa = bruto.get("whatsapp", {})
 
     return Config(
         home=home,
@@ -159,4 +164,7 @@ def carregar(ambiente: dict[str, str] | None = None) -> Config:
         meta_versao=str(me.get("versao", "v23.0")),
         meta_segredo=str(me.get("segredo", "META_ACCESS_TOKEN")),
         meta_ig_usuario=str(me.get("ig_usuario", "")),
+        whatsapp_url=str(wa.get("url", "http://127.0.0.1:8080")).rstrip("/"),
+        whatsapp_segredo=str(wa.get("segredo", "EVOLUTION_API_KEY")),
+        whatsapp_instancia=str(wa.get("instancia", "")),
     )

@@ -1,0 +1,69 @@
+# Evolution API v2 (WhatsApp por QR, Baileys) para as ferramentas whatsapp_* do mcpires.
+# Mesma imagem e versão que a Genesis roda em produção na factory-01 (v2.3.6).
+# Só escuta em 127.0.0.1: quem fala com ela é o mcpires, na mesma máquina. Sem webhook,
+# sem chatbot, sem envio automático: só manda o que uma ferramenta pedir com confirmar=True.
+# Sobe: instalar.sh --aplicar   Inversa: desinstalar.sh (volumes ficam, salvo --apagar-volumes).
+name: mcpires-evolution
+services:
+  db:
+    image: postgres:17.6-alpine3.22
+    restart: unless-stopped
+    env_file: ${EVOLUTION_ENV:?}
+    environment:
+      POSTGRES_USER: evo
+      POSTGRES_DB: evo
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evo -d evo"]
+      interval: 5s
+      retries: 20
+    networks: [interna]
+  evolution:
+    image: evoapicloud/evolution-api:v2.3.6
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: ${EVOLUTION_ENV:?}
+    environment:
+      SERVER_TYPE: http
+      SERVER_PORT: "8080"
+      SERVER_URL: http://127.0.0.1:${EVOLUTION_PORTA:-8080}
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_CLIENT_NAME: mcpires
+      # Salvar chats/mensagens/contatos é o que faz whatsapp_conversas e whatsapp_mensagens
+      # terem o que ler; sem isso a Evolution só repassa e esquece.
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
+      DATABASE_SAVE_MESSAGE_UPDATE: "true"
+      DATABASE_SAVE_DATA_CONTACTS: "true"
+      DATABASE_SAVE_DATA_CHATS: "true"
+      DATABASE_SAVE_DATA_HISTORIC: "true"
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      RABBITMQ_ENABLED: "false"
+      SQS_ENABLED: "false"
+      WEBSOCKET_ENABLED: "false"
+      WEBHOOK_GLOBAL_ENABLED: "false"
+      TYPEBOT_ENABLED: "false"
+      CHATWOOT_ENABLED: "false"
+      OPENAI_ENABLED: "false"
+      DIFY_ENABLED: "false"
+      S3_ENABLED: "false"
+      TELEMETRY_ENABLED: "false"
+      CONFIG_SESSION_PHONE_CLIENT: mcpires
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      QRCODE_LIMIT: "30"
+      DEL_INSTANCE: "false"
+      # INFO mostra o pareamento (QR lido, stream:error 401/405/515) sem repetir a tentativa.
+      LOG_LEVEL: ERROR,WARN,INFO
+      LOG_BAILEYS: warn
+      LANGUAGE: pt-BR
+    volumes: [instancias:/evolution/instances]
+    ports: ["127.0.0.1:${EVOLUTION_PORTA:-8080}:8080"]
+    networks: [interna]
+volumes:
+  db:
+  instancias:
+networks:
+  interna:

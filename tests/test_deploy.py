@@ -24,3 +24,17 @@ def test_scripts_validos_e_inversos():
     desinstalar = (DEPLOY / "desinstalar.sh").read_text()
     for desfaz in ("/etc/systemd/system/mcpires.service", "/etc/caddy/sites/mcpires.caddy", "/opt/mcpires"):
         assert desfaz in desinstalar
+
+
+def test_evolution_so_escuta_localmente_e_tem_inversa():
+    pasta = DEPLOY / "evolution"
+    compose = (pasta / "compose.yml").read_text()
+    # A API da Evolution manda mensagem em nome do número: exposta, vira disparador aberto.
+    assert '"127.0.0.1:${EVOLUTION_PORTA:-8080}:8080"' in compose
+    assert 'WEBHOOK_GLOBAL_ENABLED: "false"' in compose
+    for nome in ("instalar.sh", "desinstalar.sh"):
+        subprocess.run(["bash", "-n", str(pasta / nome)], check=True)
+    instalar = (pasta / "instalar.sh").read_text()
+    # A chave entra no cofre por stdin; nenhum echo do valor (só o tamanho).
+    assert "mcpires segredo gravar EVOLUTION_API_KEY" in instalar and 'echo "$K"' not in instalar
+    assert "docker compose" in (pasta / "desinstalar.sh").read_text()
