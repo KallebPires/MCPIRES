@@ -121,6 +121,27 @@ variáveis de ambiente. Qualquer chave pode ser sobreposta com `MCPIRES__SECAO__
 `MCPIRES__MAQUINA__SERVICOS='["caddy","mcpires"]'`. `MCPIRES_HOME` muda a pasta de estado e
 `MCPIRES_CONFIG` aponta outro arquivo. Nenhum domínio, projeto ou conta está no código.
 
+## Subir tudo de graça (Oracle Always Free + DuckDNS), um comando
+
+Custo: R$0/mês dentro do Always Free (VM ARM). Faz Docker, Node + navegador, mcpires + Caddy (HTTPS),
+Evolution (WhatsApp) e DuckDNS (domínio grátis que segue o IP).
+
+1. Oracle Cloud: crie a VM **Ubuntu 24.04, shape Ampere A1** (2 OCPU, 12 GB). Na VCN →
+   Security List, libere entrada **TCP 80 e 443**. Opcional: alerta de orçamento de US$1.
+2. duckdns.org: crie um subdomínio (ex.: `meumcp`) e copie o token.
+3. GitHub: token fine-grained só com *Contents: Read* neste repo.
+4. Na VM:
+   ```bash
+   export DUCKDNS_SUBDOMINIO=meumcp DUCKDNS_TOKEN=... GITHUB_TOKEN_LEITURA=...
+   curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN_LEITURA" \
+     https://raw.githubusercontent.com/KallebPires/MCPIRES/main/deploy/vm-gratis.sh | sudo -E bash
+   ```
+   (`... | sudo -E bash -s -- --seco` mostra o plano sem mudar nada.) O fim imprime os 3 passos que são seus:
+   token do claude.ai, `GITHUB_TOKEN` com escrita e o QR do WhatsApp.
+
+Inversa: `sudo ~/mcpires/deploy/vm-gratis-desfazer.sh [--apagar-dados]`. A Oracle pode recuperar VM
+ociosa (CPU, rede e memória < 20% por 7 dias): se acontecer, VM nova + o mesmo comando.
+
 ## Subir numa VM do zero até conectar no claude.ai
 
 Testado para Debian 12 / Ubuntu 22.04+ (Python 3.11+). Exemplo com uma VM pequena
