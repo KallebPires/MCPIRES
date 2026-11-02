@@ -23,7 +23,7 @@ jobs:
     if: >-
       contains(github.event.issue.labels.*.name, 'pedido-site') &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       FABRICA_SEM_METRICAS: "1"
