@@ -191,3 +191,17 @@ def test_conferir_nunca_poe_token_em_argumento_de_processo():
     for criterio in ("sem token: 401", "token errado: 401", "token revogado: 401", "listou", "subiu",
                      "VM.Standard.A1.Flex", "Cost Analysis", "Memory Utilization", "nmap"):
         assert criterio in texto, criterio
+
+
+def test_workflows_fixam_o_sistema_do_runner():
+    # 2026-11-02: o GitHub trocou o ubuntu-latest para 26.04 e o Playwright 1.56 não
+    # instala o Chromium lá; caíram de uma vez semanal, deploy, pedido-site, ajuste,
+    # mensal e fabrica, sem nenhuma mudança no código. Sistema do runner é dependência:
+    # fixa, e troca por PR, com o CI provando.
+    import re
+    pasta = DEPLOY.parent / ".github"
+    for arq in sorted(pasta.rglob("*.yml")):
+        for n, linha in enumerate(arq.read_text().splitlines(), 1):
+            m = re.search(r"runs-on:\s*(\S+)", linha)
+            if m:
+                assert m.group(1) == "ubuntu-24.04", f"{arq.name}:{n} usa {m.group(1)}"
